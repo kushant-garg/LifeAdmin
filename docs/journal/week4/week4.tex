@@ -1,0 +1,79 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{enumitem}
+
+\title{LifeAdmin: Week 4 Progress Report}
+\author{Kushant Garg (1024030336) \and Sanvi (1024031191) \and Loveleen Singh (1024030323)}
+\date{October 2026}
+
+\begin{document}
+\maketitle
+
+\section{Overview}
+This week, the focus of the LifeAdmin project was on strengthening the document-to-reminder workflow. The objective was to make it easier for users to upload important documents, scan their contents, detect dates such as expiry dates or payment due dates, and convert that information into a chore reminder only after review. The goal was not to fully automate the process, but to create a smart assistance system that reduces user effort while keeping control in the user's hands.
+
+LifeAdmin now supports document upload and text extraction, followed by date detection and reminder suggestion. This improves the everyday usefulness of the system, especially for recurring obligations such as card renewals, bill payments, insurance renewals, or other time-sensitive tasks. The system is designed to be practical for real-life management of household financial and administrative responsibilities.
+
+\section{Work Completed This Week}
+We implemented major improvements in the document feature and the reminder workflow. The main tasks completed this week included the following:
+
+\begin{itemize}[leftmargin=1.5em]
+    \item Document image upload and scanning support for user-provided files.
+    \item Extraction of text from selected document images for analysis.
+    \item Identification of likely expiration or payment-related dates from the scanned content.
+    \item Automatic suggestion of reminder names based on the detected document context.
+    \item Review screen where users can confirm or edit the detected date and suggested title before creating a chore.
+    \item Document category support, allowing the system to distinguish different types of records more effectively.
+    \item Improved guidance and labeling in the scanning workflow so users understand each step more clearly.
+    \item Privacy-friendly display behavior for credit card documents, where sensitive details such as long numbers are hidden in the scanned text.
+\end{itemize}
+
+These changes significantly enhance the usability of LifeAdmin by reducing the manual burden of tracking important dates from physical or digital documents. Rather than making users manually enter every reminder, the system provides an intelligent starting point that can be confirmed or corrected before saving.
+
+\section{Technical and Functional Improvements}
+The new workflow follows a practical sequence:
+
+\begin{enumerate}[leftmargin=2em]
+    \item The user selects a document image.
+    \item The system scans and extracts the visible text.
+    \item LifeAdmin identifies relevant dates and related keywords.
+    \item A reminder suggestion is generated automatically.
+    \item The user reviews the detected values and changes them if needed.
+    \item The reminder is added to the chore list only after verification.
+\end{enumerate}
+
+This approach helps to handle the uncertainties of OCR-based scanning. The system does not assume that every detected date is correct. Instead, the user remains responsible for final validation. This is a crucial design decision because document scanning is not always reliable, especially when the image is blurry, incorrectly angled, or contains unusual formatting.
+
+The inclusion of document categories improves the contextual interpretation of the scanned content. For example, a financial document, a card statement, or an insurance notice often contains different kinds of useful information. By understanding the category, the app can better anticipate the type of reminder that should be created and provide more relevant suggestions.
+
+\section{Challenges Faced}
+Although the feature is now functional, we encountered several technical and user-experience challenges during implementation.
+
+The most important issue is the reliability of scanning itself. OCR software may fail to extract text correctly from poor-quality images, distorted layouts, or documents with unusual fonts. Even when text is extracted, the date format may vary. For example, dates can appear as \texttt{12/11/2026}, \texttt{12 Nov 2026}, or a text-based date such as \texttt{December 12}. The system must therefore be flexible in interpreting different patterns and still allow the user to adjust any mistaken detection.
+
+Another challenge involved the creation of chores from guessed dates. If the system incorrectly identifies a date or creates a reminder title that is not relevant, the user can become frustrated. To address this, we introduced a validation step before saving. The reminder is treated as a suggestion rather than a final action. This reduces the risk of incorrect entries and improves trust in the system.
+
+We also observed that the interface needed to be clearer and more consistent as more features were added. Scanning, review, and reminder creation were all related tasks, but they needed better labeling and simplified navigation. We improved visual clarity and instructional text, but there is still room to make the interface more polished and intuitive in future iterations.
+
+\section{Team Contribution and Progress Reflection}
+The week’s work was distributed across multiple areas of the application. One team member focused on the scanning and document recognition workflow, another on establishing logic for date matching and reminder suggestion, and another on improving user interaction and overall interface clarity. This collaborative approach helped us balance technical development with usability concerns.
+
+The project is now in a stronger prototype stage. The feature is useful and demonstrates the fundamental concept of turning documents into reminders. While there are still limitations, the system is no longer just a static concept; it is becoming a practical tool that supports real-world scheduling tasks.
+
+\section{Current Status and Next Steps}
+LifeAdmin is now capable of scanning supported document images, recognizing text, identifying meaningful dates, suggesting relevant reminder titles, and creating a chore only after user confirmation. This is a meaningful step toward improving daily organization and reducing missed deadlines.
+
+However, the feature still needs refinement before it reaches a more mature stage. In the next phase, we plan to:
+
+\begin{itemize}[leftmargin=1.5em]
+    \item improve date detection across more document formats and languages;
+    \item enhance OCR accuracy for blurry or low-quality images;
+    \item provide clearer feedback when no valid date is found;
+    \item make reminder suggestions more context-aware and precise;
+    \item refine the interface layout and visual consistency;
+    \item continue testing with real-world documents to improve reliability.
+\end{itemize}
+
+Overall, this week’s progress marks an important milestone in LifeAdmin’s development. The project has moved beyond basic document handling and toward a smarter, more useful reminder system that aligns with the application’s central mission of helping users manage responsibilities more effectively.
+
+\end{document}

@@ -13,24 +13,31 @@ public class DocumentDAO {
                 "title VARCHAR(255) NOT NULL," +
                 "file_path VARCHAR(500) NOT NULL," +
                 "upload_date VARCHAR(20) NOT NULL," +
+                "document_type VARCHAR(60) NOT NULL DEFAULT 'Other'," +
                 "user_id INT NOT NULL" +
                 ")";
         try (Connection conn = DBConnection.connect();
              Statement stmt = conn.createStatement()) {
             stmt.execute(sql);
+            try (ResultSet columns = conn.getMetaData().getColumns(null, null, "documents", "document_type")) {
+                if (!columns.next()) {
+                    stmt.executeUpdate("ALTER TABLE documents ADD COLUMN document_type VARCHAR(60) NOT NULL DEFAULT 'Other'");
+                }
+            }
         } catch (SQLException e) {
             e.printStackTrace();
         }
     }
 
-    public void addDocument(String title, String filePath, int userId) {
-        String sql = "INSERT INTO documents(title, file_path, upload_date, user_id) VALUES(?,?,?,?)";
+    public void addDocument(String title, String filePath, String documentType, int userId) {
+        String sql = "INSERT INTO documents(title, file_path, upload_date, document_type, user_id) VALUES(?,?,?,?,?)";
         try (Connection conn = DBConnection.connect();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, title);
             ps.setString(2, filePath);
             ps.setString(3, LocalDate.now().toString());
-            ps.setInt(4, userId);
+            ps.setString(4, documentType);
+            ps.setInt(5, userId);
             ps.executeUpdate();
         } catch (SQLException e) {
             e.printStackTrace();
@@ -47,7 +54,7 @@ public class DocumentDAO {
             while (rs.next()) {
                 docs.add(new Document(
                     rs.getInt("id"), rs.getString("title"),
-                    rs.getString("file_path"), rs.getString("upload_date")
+                    rs.getString("file_path"), rs.getString("upload_date"), rs.getString("document_type")
                 ));
             }
         } catch (SQLException e) {
