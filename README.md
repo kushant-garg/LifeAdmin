@@ -1,13 +1,23 @@
 # LifeAdmin
 
 LifeAdmin is a personal obligation, recurring chore, and reminder tracker with both a JavaFX desktop application and a modern cloud-hosted web application:
-- **Backend API (`api/`)**: Express API with native JWT authentication deployed on **Vercel** (or Render).
-- **Frontend App (`web/`)**: React + Vite single-page application deployed on **Vercel**.
-- **Database (`schema.sql`)**: PostgreSQL database hosted on **Neon**.
+- **Frontend App**: [https://lifeadmin-web-peach.vercel.app](https://lifeadmin-web-peach.vercel.app)
+- **Backend API**: [https://lifeadmin-backend.vercel.app](https://lifeadmin-backend.vercel.app)
+- **Database**: PostgreSQL hosted on **Neon**.
 
 ---
 
-## 1. Logic Tests
+## 1. Live Deployment
+
+| Service | Live URL | Platform |
+|---|---|---|
+| **Frontend** | [https://lifeadmin-web-peach.vercel.app](https://lifeadmin-web-peach.vercel.app) | Vercel |
+| **Backend API** | [https://lifeadmin-backend.vercel.app](https://lifeadmin-backend.vercel.app) (`/api/health`) | Vercel Serverless |
+| **Database** | Neon Serverless PostgreSQL | Neon |
+
+---
+
+## 2. Logic Tests
 
 Run the dependency-free reminder and recurrence tests from PowerShell:
 
@@ -17,7 +27,7 @@ Run the dependency-free reminder and recurrence tests from PowerShell:
 
 ---
 
-## 2. Run Locally
+## 3. Run Locally
 
 In PowerShell:
 
@@ -50,33 +60,3 @@ Copy-Item web\.env.example web\.env
    ```
 
 Open `http://localhost:5173` in your browser.
-
----
-
-## 3. 100% Free Deployment on Vercel (No Credit Card Required)
-
-Deploy both the backend and frontend as two independent services on Vercel from this repository.
-
-### Step 1: Deploy Backend (`lifeadmin-backend`)
-
-1. Open **[vercel.com/new](https://vercel.com/new)** and click **Import** next to `kushant-garg/LifeAdmin`.
-2. In the project settings:
-   - **Project Name**: `lifeadmin-backend` (or your choice).
-   - **Root Directory**: Click **Edit** and choose **`api`**.
-3. Under **Environment Variables**, add:
-   - **`DATABASE_URL`**: Your Neon PostgreSQL connection string.
-   - **`JWT_SECRET`**: Any secure secret string.
-4. Click **Deploy**.
-5. Once deployed, copy your backend URL (e.g. `https://lifeadmin-backend.vercel.app`).
-   - You can verify by opening `https://<your-backend-url>/api/health` -> `{"status":"ok"}`.
-
-### Step 2: Deploy Frontend (`lifeadmin-frontend`)
-
-1. Go back to **[vercel.com/new](https://vercel.com/new)** and click **Import** next to `kushant-garg/LifeAdmin` again.
-2. In the project settings:
-   - **Project Name**: `lifeadmin-web` (or your choice).
-   - **Root Directory**: Click **Edit** and choose **`web`**.
-3. Under **Environment Variables**, add:
-   - **`VITE_API_BASE_URL`**: Your backend URL from Step 1 (e.g. `https://lifeadmin-backend.vercel.app` without a trailing slash).
-4. Click **Deploy**.
-5. Open your live frontend URL!
