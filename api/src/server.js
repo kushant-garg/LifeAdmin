@@ -305,8 +305,10 @@ if (process.env.DATABASE_URL) {
   initDatabase().catch(console.error);
 }
 
-app.listen(port, "0.0.0.0", () => {
-  console.log(`LifeAdmin API listening on port ${port}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(port, "0.0.0.0", () => {
+    console.log(`LifeAdmin API listening on port ${port}`);
+  });
+}
 
 export default app;
