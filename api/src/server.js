@@ -21,7 +21,7 @@ const app = express();
 
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes("*")) {
+    if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes("*") || origin.endsWith(".vercel.app")) {
       return callback(null, true);
     }
     return callback(new Error("This website origin is not allowed."));
@@ -77,11 +77,13 @@ async function verifyOwnedChore(choreId, userId) {
   return rows[0];
 }
 
+const apiRouter = express.Router();
+
 // Health check
-app.get("/api/health", (req, res) => res.json({ status: "ok" }));
+apiRouter.get("/health", (req, res) => res.json({ status: "ok" }));
 
 // Auth: Sign Up
-app.post("/api/auth/signup", route(async (req, res) => {
+apiRouter.post("/auth/signup", route(async (req, res) => {
   const { email, password } = req.body || {};
   if (!email || typeof email !== "string" || !email.includes("@")) {
     throw new HttpError(400, "Please enter a valid email address.");
@@ -108,7 +110,7 @@ app.post("/api/auth/signup", route(async (req, res) => {
 }));
 
 // Auth: Sign In
-app.post("/api/auth/signin", route(async (req, res) => {
+apiRouter.post("/auth/signin", route(async (req, res) => {
   const { email, password } = req.body || {};
   if (!email || !password) {
     throw new HttpError(400, "Please enter your email and password.");
@@ -135,12 +137,12 @@ app.post("/api/auth/signin", route(async (req, res) => {
 }));
 
 // Auth: Get current session user
-app.get("/api/auth/me", authenticate, (req, res) => {
+apiRouter.get("/auth/me", authenticate, (req, res) => {
   res.json({ user: req.user });
 });
 
 // Chores: List
-app.get("/api/chores", authenticate, route(async (req, res) => {
+apiRouter.get("/chores", authenticate, route(async (req, res) => {
   const { rows } = await query(`
     select
       c.id, c.user_id, c.title, to_char(c.due_date, 'YYYY-MM-DD') as due_date,
@@ -170,7 +172,7 @@ app.get("/api/chores", authenticate, route(async (req, res) => {
 }));
 
 // Chores: Create
-app.post("/api/chores", authenticate, route(async (req, res) => {
+apiRouter.post("/chores", authenticate, route(async (req, res) => {
   const body = req.body && typeof req.body === "object" ? req.body : {};
   const { title, dueDate, category = "Other", recurrence = "none", reminderDaysBefore = [30, 7, 1] } = body;
 
@@ -210,7 +212,7 @@ app.post("/api/chores", authenticate, route(async (req, res) => {
 }));
 
 // Chores: Complete (with automatic recurring advance)
-app.post("/api/chores/:choreId/complete", authenticate, route(async (req, res) => {
+apiRouter.post("/chores/:choreId/complete", authenticate, route(async (req, res) => {
   try {
     const { rows } = await query(
       "select public.complete_chore($1::uuid, $2::uuid) as result",
@@ -226,7 +228,7 @@ app.post("/api/chores/:choreId/complete", authenticate, route(async (req, res) =
 }));
 
 // Chores: Delete
-app.delete("/api/chores/:choreId", authenticate, route(async (req, res) => {
+apiRouter.delete("/chores/:choreId", authenticate, route(async (req, res) => {
   await query(
     "delete from public.chores where id = $1 and user_id = $2",
     [req.params.choreId, req.user.id]
@@ -235,7 +237,7 @@ app.delete("/api/chores/:choreId", authenticate, route(async (req, res) => {
 }));
 
 // Subtasks: Create
-app.post("/api/chores/:choreId/subtasks", authenticate, route(async (req, res) => {
+apiRouter.post("/chores/:choreId/subtasks", authenticate, route(async (req, res) => {
   await verifyOwnedChore(req.params.choreId, req.user.id);
   const body = req.body && typeof req.body === "object" ? req.body : {};
   const title = typeof body.title === "string" ? body.title.trim() : "";
@@ -249,7 +251,7 @@ app.post("/api/chores/:choreId/subtasks", authenticate, route(async (req, res) =
 }));
 
 // Subtasks: Update status
-app.patch("/api/chores/:choreId/subtasks/:subtaskId", authenticate, route(async (req, res) => {
+apiRouter.patch("/chores/:choreId/subtasks/:subtaskId", authenticate, route(async (req, res) => {
   await verifyOwnedChore(req.params.choreId, req.user.id);
   const body = req.body && typeof req.body === "object" ? req.body : {};
   if (typeof body.isDone !== "boolean") throw new HttpError(400, "Choose whether this step is complete.");
@@ -263,7 +265,7 @@ app.patch("/api/chores/:choreId/subtasks/:subtaskId", authenticate, route(async 
 }));
 
 // Subtasks: Delete
-app.delete("/api/chores/:choreId/subtasks/:subtaskId", authenticate, route(async (req, res) => {
+apiRouter.delete("/chores/:choreId/subtasks/:subtaskId", authenticate, route(async (req, res) => {
   await verifyOwnedChore(req.params.choreId, req.user.id);
   const { rows } = await query(
     "delete from public.chore_subtasks where id = $1 and chore_id = $2 returning id",
@@ -274,7 +276,7 @@ app.delete("/api/chores/:choreId/subtasks/:subtaskId", authenticate, route(async
 }));
 
 // Reminders: Claim due reminders
-app.get("/api/reminders", authenticate, route(async (req, res) => {
+apiRouter.get("/reminders", authenticate, route(async (req, res) => {
   const today = req.query.today || new Date().toISOString().slice(0, 10);
   if (!isIsoDate(today)) throw new HttpError(400, "A valid reminder-check date is required.");
 
@@ -286,6 +288,10 @@ app.get("/api/reminders", authenticate, route(async (req, res) => {
   const onePerChore = new Map(rows.map((reminder) => [reminder.chore_id, reminder]));
   res.json([...onePerChore.values()]);
 }));
+
+// Mount router under /api AND directly at root so both /api/* and /* are handled
+app.use("/api", apiRouter);
+app.use(apiRouter);
 
 // Error handling middleware
 app.use((error, req, res, next) => {

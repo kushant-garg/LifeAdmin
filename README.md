@@ -1,6 +1,9 @@
 # LifeAdmin
 
-LifeAdmin is a personal obligation, recurring chore, and reminder tracker with both a JavaFX desktop application and a modern serverless web application (React frontend + Express API on **Vercel** + **Neon PostgreSQL** database).
+LifeAdmin is a personal obligation, recurring chore, and reminder tracker with both a JavaFX desktop application and a modern cloud-hosted web application:
+- **Backend API (`api/`)**: Express API with native JWT authentication deployed on **Vercel** (or Render).
+- **Frontend App (`web/`)**: React + Vite single-page application deployed on **Vercel**.
+- **Database (`schema.sql`)**: PostgreSQL database hosted on **Neon**.
 
 ---
 
@@ -14,14 +17,7 @@ Run the dependency-free reminder and recurrence tests from PowerShell:
 
 ---
 
-## 2. Web Application (React + Node.js + Neon PostgreSQL)
-
-The web version consists of:
-- **`web/`**: React + Vite single-page application.
-- **`api/`**: Express API with native JWT authentication.
-- **`schema.sql`**: PostgreSQL database schema and functions hosted on **Neon**.
-
-### Run Locally
+## 2. Run Locally
 
 In PowerShell:
 
@@ -32,7 +28,7 @@ Copy-Item web\.env.example web\.env
 
 1. In `api/.env`:
    - Set `DATABASE_URL` to your Neon PostgreSQL connection string.
-   - Set `JWT_SECRET` to any secure secret string.
+   - Set `JWT_SECRET` to any secret string.
    - `PORT` defaults to `3000`.
 
 2. In `web/.env`:
@@ -59,19 +55,28 @@ Open `http://localhost:5173` in your browser.
 
 ## 3. 100% Free Deployment on Vercel (No Credit Card Required)
 
-Both the React frontend and the Express backend run together on **Vercel** as a unified full-stack application connecting directly to **Neon PostgreSQL**.
+Deploy both the backend and frontend as two independent services on Vercel from this repository.
 
-1. Open **[vercel.com/new](https://vercel.com/new)** and sign in with GitHub.
-2. Click **Import** next to `kushant-garg/LifeAdmin`.
-3. In the project setup:
-   - **Framework Preset**: `Other` (or leave default).
-   - **Root Directory**: Leave as `./` (repository root).
-   - **Build Command**: `npm run build` (automatic).
-   - **Output Directory**: `web/dist` (automatic).
-4. Under **Environment Variables**, add:
-   - **`DATABASE_URL`**: Your Neon connection string:
-     `postgresql://user:password@ep-your-project.us-east-2.aws.neon.tech/neondb?sslmode=require`
-   - **`JWT_SECRET`**: Any secret string (e.g. `lifeadmin-jwt-production-secret-key-12345`).
-5. Click **Deploy**.
+### Step 1: Deploy Backend (`lifeadmin-backend`)
 
-Vercel will build the frontend, deploy the API serverless function, and give you your live URL (e.g. `https://lifeadmin.vercel.app`) with zero credit card required and zero CORS configuration!
+1. Open **[vercel.com/new](https://vercel.com/new)** and click **Import** next to `kushant-garg/LifeAdmin`.
+2. In the project settings:
+   - **Project Name**: `lifeadmin-backend` (or your choice).
+   - **Root Directory**: Click **Edit** and choose **`api`**.
+3. Under **Environment Variables**, add:
+   - **`DATABASE_URL`**: Your Neon PostgreSQL connection string.
+   - **`JWT_SECRET`**: Any secure secret string.
+4. Click **Deploy**.
+5. Once deployed, copy your backend URL (e.g. `https://lifeadmin-backend.vercel.app`).
+   - You can verify by opening `https://<your-backend-url>/api/health` -> `{"status":"ok"}`.
+
+### Step 2: Deploy Frontend (`lifeadmin-frontend`)
+
+1. Go back to **[vercel.com/new](https://vercel.com/new)** and click **Import** next to `kushant-garg/LifeAdmin` again.
+2. In the project settings:
+   - **Project Name**: `lifeadmin-web` (or your choice).
+   - **Root Directory**: Click **Edit** and choose **`web`**.
+3. Under **Environment Variables**, add:
+   - **`VITE_API_BASE_URL`**: Your backend URL from Step 1 (e.g. `https://lifeadmin-backend.vercel.app` without a trailing slash).
+4. Click **Deploy**.
+5. Open your live frontend URL!
