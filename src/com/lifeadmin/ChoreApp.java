@@ -1,6 +1,7 @@
 package com.lifeadmin;
 
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -16,8 +17,14 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.*;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 public class ChoreApp extends Application {
     private ChoreDAO dao = new ChoreDAO();
@@ -28,7 +35,8 @@ public class ChoreApp extends Application {
     private VBox documentListBox = new VBox(8);
     private BorderPane mainLayout = new BorderPane();
     private Stage primaryStage;
-    private User currentUser;
+    private volatile User currentUser;
+    private ScheduledExecutorService reminderExecutor;
 
     private static final String APP_STORAGE_DIR = System.getProperty("user.home") + File.separator + "LifeAdminDocuments";
 
@@ -47,6 +55,7 @@ public class ChoreApp extends Application {
     @Override
     public void start(Stage stage) {
         this.primaryStage = stage;
+        stage.setOnCloseRequest(event -> stopReminderPolling());
         new File(APP_STORAGE_DIR).mkdirs();
         Database.createTable();
         userDAO.createUserTable();
@@ -122,6 +131,7 @@ public class ChoreApp extends Application {
     }
 
     private void showDashboard(Stage stage) {
+        startReminderPolling();
         Label brand = new Label("LifeAdmin");
         brand.setFont(Font.font("Segoe UI", FontWeight.BOLD, 16));
         brand.setStyle("-fx-text-fill: white;");
@@ -229,6 +239,10 @@ public class ChoreApp extends Application {
             String[] cells = {c.getTitle(), c.getCategory(), c.getDueDate().toString(), (c.getRecurrence()==null || c.getRecurrence().equals("none")) ? "Does not repeat" : "Every " + c.getRecurrence(), c.isDone() ? "Completed" : c.getDueDate().isBefore(today) ? "Overdue" : "Open"};
             for(int i=0;i<cells.length;i++) { Label cell = new Label(cells[i]); cell.setWrapText(true); cell.setMaxWidth(Double.MAX_VALUE); cell.setPadding(new Insets(10,8,10,8)); cell.setStyle(i==5 && "Overdue".equals(cells[i]) ? "-fx-text-fill: #a34237; -fx-font-weight: bold; -fx-border-color: #eee8e4; -fx-border-width: 0 0 1 0;" : "-fx-text-fill: #423832; -fx-border-color: #eee8e4; -fx-border-width: 0 0 1 0;"); table.add(cell,i,rowIndex); }
             HBox actions = new HBox(5);
+            Button checklist = new Button("Steps");
+            checklist.setStyle(SECONDARY_BTN);
+            checklist.setOnAction(e -> showChecklistDialog(c));
+            actions.getChildren().add(checklist);
             if (!c.isDone()) { Button done = new Button("Complete"); done.setStyle(DONE_BTN); done.setOnAction(e -> { dao.completeChore(c.getId()); mainLayout.setCenter(buildChoresView()); }); actions.getChildren().add(done); }
             Button delete = new Button("Delete"); delete.setStyle(DELETE_BTN); delete.setOnAction(e -> { dao.deleteChore(c.getId()); mainLayout.setCenter(buildChoresView()); }); actions.getChildren().add(delete);
             table.add(actions,5,rowIndex++);
@@ -238,15 +252,125 @@ public class ChoreApp extends Application {
         else choreListBox.getChildren().add(table);
     }
 
+    private void showChecklistDialog(Chore chore) {
+        VBox taskList = new VBox(8);
+        TextField taskTitle = new TextField();
+        taskTitle.setPromptText("e.g. Collect required documents");
+        Button addTask = new Button("Add step");
+        addTask.setStyle(PRIMARY_BTN);
+
+        Runnable refreshTasks = () -> {
+            taskList.getChildren().clear();
+            List<ChoreSubtask> subtasks = dao.getSubtasks(chore.getId());
+            if (subtasks.isEmpty()) {
+                taskList.getChildren().add(new Label("No steps yet. Add a step above."));
+            }
+            for (ChoreSubtask subtask : subtasks) {
+                CheckBox complete = new CheckBox(subtask.getTitle());
+                complete.setSelected(subtask.isDone());
+                complete.setOnAction(event ->
+                        dao.setSubtaskDone(subtask.getId(), chore.getId(), complete.isSelected()));
+                Button delete = new Button("Remove");
+                delete.setStyle(DELETE_BTN);
+                delete.setOnAction(event -> {
+                    dao.deleteSubtask(subtask.getId(), chore.getId());
+                    taskList.getChildren().remove(delete.getParent());
+                });
+                HBox row = new HBox(10, complete, spacer(), delete);
+                row.setAlignment(Pos.CENTER_LEFT);
+                taskList.getChildren().add(row);
+            }
+        };
+        addTask.setOnAction(event -> {
+            String title = taskTitle.getText().trim();
+            if (title.isEmpty()) {
+                new Alert(Alert.AlertType.WARNING, "Enter a step before adding it.", ButtonType.OK).showAndWait();
+                return;
+            }
+            dao.addSubtask(chore.getId(), title);
+            taskTitle.clear();
+            refreshTasks.run();
+        });
+
+        refreshTasks.run();
+        HBox addRow = new HBox(8, taskTitle, addTask);
+        HBox.setHgrow(taskTitle, Priority.ALWAYS);
+        VBox content = new VBox(12, new Label(chore.getTitle()), addRow, taskList);
+        content.setPadding(new Insets(8));
+
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.initOwner(primaryStage);
+        dialog.setTitle("Checklist");
+        dialog.setHeaderText("Steps for this obligation");
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        dialog.showAndWait();
+    }
+
     private void showNewObligationDialog() {
         TextField name = new TextField(); name.setPromptText("e.g. Renew driving licence");
         ComboBox<String> category = new ComboBox<>(); category.getItems().addAll("Education", "Fees", "ID & documents", "Health", "Home", "Travel", "Finance", "Other"); category.setValue("Other");
         DatePicker due = new DatePicker(LocalDate.now());
         ComboBox<String> repeat = new ComboBox<>(); repeat.getItems().addAll("Does not repeat", "Weekly", "Monthly", "Yearly"); repeat.setValue("Does not repeat");
+        CheckBox remind30 = new CheckBox("30 days before");
+        CheckBox remind7 = new CheckBox("7 days before");
+        CheckBox remind1 = new CheckBox("1 day before");
+        remind30.setSelected(true);
+        remind7.setSelected(true);
+        remind1.setSelected(true);
+        FlowPane reminderOptions = new FlowPane(12, 8, remind30, remind7, remind1);
         GridPane fields = new GridPane(); fields.setHgap(14); fields.setVgap(12); fields.setPadding(new Insets(8,0,8,0));
-        fields.addRow(0,new Label("Name"),name); fields.addRow(1,new Label("Category"),category); fields.addRow(2,new Label("Due date"),due); fields.addRow(3,new Label("Repeat"),repeat); name.setPrefWidth(340);
+        fields.addRow(0,new Label("Name"),name); fields.addRow(1,new Label("Category"),category); fields.addRow(2,new Label("Due date"),due); fields.addRow(3,new Label("Repeat"),repeat); fields.addRow(4,new Label("Remind me"),reminderOptions); name.setPrefWidth(340);
         Dialog<ButtonType> dialog = new Dialog<>(); dialog.initOwner(primaryStage); dialog.setTitle("New obligation"); dialog.setHeaderText("Build a reminder that works for you"); dialog.getDialogPane().setContent(fields); dialog.getDialogPane().getButtonTypes().addAll(new ButtonType("Add obligation",ButtonBar.ButtonData.OK_DONE),ButtonType.CANCEL);
-        dialog.showAndWait().ifPresent(choice -> { if(choice.getButtonData()==ButtonBar.ButtonData.OK_DONE) { if(name.getText().trim().isEmpty() || due.getValue()==null) { new Alert(Alert.AlertType.WARNING,"Enter a name and due date.",ButtonType.OK).showAndWait(); return; } String recur = switch(repeat.getValue()) { case "Weekly" -> "weekly"; case "Monthly" -> "monthly"; case "Yearly" -> "yearly"; default -> "none"; }; dao.addChore(new Chore(0,name.getText().trim(),due.getValue(),category.getValue(),false,currentUser.getId(),recur),null); choreFilter="Overview"; mainLayout.setCenter(buildChoresView()); } });
+        dialog.showAndWait().ifPresent(choice -> { if(choice.getButtonData()==ButtonBar.ButtonData.OK_DONE) { if(name.getText().trim().isEmpty() || due.getValue()==null) { new Alert(Alert.AlertType.WARNING,"Enter a name and due date.",ButtonType.OK).showAndWait(); return; } String recur = switch(repeat.getValue()) { case "Weekly" -> "weekly"; case "Monthly" -> "monthly"; case "Yearly" -> "yearly"; default -> "none"; }; List<Integer> reminderDays = new ArrayList<>(); if (remind30.isSelected()) reminderDays.add(30); if (remind7.isSelected()) reminderDays.add(7); if (remind1.isSelected()) reminderDays.add(1); dao.addChore(new Chore(0,name.getText().trim(),due.getValue(),category.getValue(),false,currentUser.getId(),recur,reminderDays,due.getValue()),null); choreFilter="Overview"; mainLayout.setCenter(buildChoresView()); } });
+    }
+
+    private void startReminderPolling() {
+        if (reminderExecutor == null || reminderExecutor.isShutdown()) {
+            reminderExecutor = Executors.newSingleThreadScheduledExecutor(runnable -> {
+                Thread thread = new Thread(runnable, "lifeadmin-reminder-check");
+                thread.setDaemon(true);
+                return thread;
+            });
+            reminderExecutor.scheduleAtFixedRate(this::checkForReminders, 0, 1, TimeUnit.MINUTES);
+        }
+    }
+
+    private void stopReminderPolling() {
+        if (reminderExecutor != null) reminderExecutor.shutdownNow();
+    }
+
+    private void checkForReminders() {
+        User user = currentUser;
+        if (user == null) return;
+        List<ChoreReminder> pending = dao.getPendingReminders(user.getId(), LocalDate.now());
+        if (pending.isEmpty()) return;
+
+        Platform.runLater(() -> {
+            User activeUser = currentUser;
+            if (activeUser == null || activeUser.getId() != user.getId()) return;
+            Map<Integer, ChoreReminder> delivered = new LinkedHashMap<>();
+            for (ChoreReminder reminder : pending) {
+                if (dao.recordReminderDelivered(reminder.getChoreId(), reminder.getDaysBefore())) {
+                    delivered.putIfAbsent(reminder.getChoreId(), reminder);
+                }
+            }
+            if (delivered.isEmpty()) return;
+
+            StringBuilder message = new StringBuilder();
+            LocalDate today = LocalDate.now();
+            for (ChoreReminder reminder : delivered.values()) {
+                if (message.length() > 0) message.append(System.lineSeparator());
+                message.append("• ").append(reminder.getTitle()).append(" — due ");
+                if (reminder.getDueDate().isBefore(today)) message.append("overdue (").append(reminder.getDueDate()).append(')');
+                else if (reminder.getDueDate().equals(today)) message.append("today");
+                else message.append("in ").append(java.time.temporal.ChronoUnit.DAYS.between(today, reminder.getDueDate())).append(" days");
+            }
+            Alert alert = new Alert(Alert.AlertType.INFORMATION, message.toString(), ButtonType.OK);
+            alert.setTitle("LifeAdmin reminders");
+            alert.setHeaderText("Obligations to take care of");
+            alert.show();
+        });
     }
     private ScrollPane buildDocumentsView() {
         Label titleFieldLabel = new Label("Document title:");

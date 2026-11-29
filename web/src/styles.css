@@ -1,0 +1,102 @@
+:root {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #30221d;
+  background: #f5f3f1;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+h1, h2, h3, p { margin-top: 0; }
+h1 { margin-bottom: 8px; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -0.045em; }
+h2 { margin-bottom: 0; font-size: 1.45rem; }
+h3 { margin: 7px 0 4px; font-size: 1.12rem; }
+
+.auth-page { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #f5f3f1; }
+.auth-card { width: min(100%, 440px); padding: 36px; border: 1px solid #e9e3df; border-radius: 18px; background: #fff; box-shadow: 0 20px 50px #30221d12; }
+.auth-card h1 { font-size: 2rem; }
+.stack { display: grid; gap: 16px; }
+.eyebrow { margin-bottom: 8px; color: #a95635; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.12em; }
+.muted { color: #766a63; }
+.small { font-size: 0.86rem; }
+label { display: grid; gap: 7px; color: #51443e; font-size: 0.9rem; font-weight: 650; }
+input:not([type="checkbox"]), select { width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid #ded6d0; border-radius: 8px; color: #30221d; background: white; }
+input:focus, select:focus { outline: 3px solid #a956352b; border-color: #a95635; }
+.button { border: 0; border-radius: 8px; padding: 10px 15px; font-weight: 700; transition: filter 120ms ease; }
+.button:hover:not(:disabled) { filter: brightness(0.94); }
+.button:disabled { cursor: wait; opacity: 0.65; }
+.primary { color: white; background: #a95635; }
+.secondary { color: #55443d; background: #f1ece8; }
+.danger { color: #a34237; background: #fbefed; }
+.compact { padding: 8px 11px; font-size: 0.85rem; }
+.link-button { width: 100%; margin-top: 18px; border: 0; background: transparent; color: #8d452b; font-weight: 650; }
+.message { margin: 0; padding: 12px 14px; border-radius: 8px; }
+.error { color: #982f28; background: #fae9e7; }
+.success { color: #28664d; background: #e8f4ec; }
+
+.app-shell { width: min(1200px, 100%); margin: 0 auto; padding: 0 28px 36px; }
+.topbar { display: flex; align-items: center; justify-content: space-between; min-height: 76px; }
+.brand { color: #70452f; font-size: 1.25rem; font-weight: 850; text-decoration: none; }
+.account { display: flex; align-items: center; gap: 14px; color: #766a63; font-size: 0.9rem; }
+.welcome { display: flex; align-items: end; justify-content: space-between; gap: 24px; padding: 36px; border-radius: 18px; color: white; background: #70452f; }
+.welcome .eyebrow, .welcome .muted { color: #f3e8e2; }
+.welcome h1 { margin-bottom: 6px; }
+.welcome p:last-child { margin-bottom: 0; }
+.summary { display: flex; gap: 12px; }
+.summary div { min-width: 92px; padding: 12px; border: 1px solid #ffffff36; border-radius: 10px; text-align: center; }
+.summary strong, .summary span { display: block; }
+.summary strong { font-size: 1.4rem; }
+.summary span { margin-top: 3px; color: #f3e8e2; font-size: 0.8rem; }
+.content-grid { display: grid; grid-template-columns: minmax(270px, 0.75fr) minmax(0, 1.5fr); align-items: start; gap: 24px; margin-top: 26px; }
+.form-card, .chore-card { padding: 20px; border: 1px solid #e9e3df; border-radius: 12px; background: white; }
+.form-card { position: sticky; top: 16px; }
+.form-card h2 { font-size: 1.2rem; }
+.form-grid { display: grid; gap: 12px; }
+fieldset { margin: 0; padding: 12px; border: 1px solid #e9e3df; border-radius: 8px; }
+legend { padding: 0 5px; color: #51443e; font-size: 0.9rem; font-weight: 700; }
+.reminder-options { display: flex; flex-wrap: wrap; gap: 12px; }
+.check-option { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; font-weight: 500; }
+input[type="checkbox"] { accent-color: #a95635; }
+.help-text { margin: 10px 0 0; color: #82766f; font-size: 0.78rem; line-height: 1.45; }
+.section-heading { display: flex; align-items: end; justify-content: space-between; gap: 14px; margin: 0 0 14px; }
+.section-heading select { width: auto; min-width: 130px; }
+.chore-list { display: grid; gap: 12px; }
+.chore-card { padding: 18px; }
+.chore-card.completed { background: #fcfbfa; }
+.chore-main { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.chore-copy .muted { margin: 0; font-size: 0.87rem; }
+.chore-copy .small { margin-top: 6px; }
+.status { display: inline-block; padding: 4px 8px; border-radius: 999px; color: #55443d; background: #f1ece8; font-size: 0.73rem; font-weight: 700; }
+.status.overdue { color: #a34237; background: #fbefed; }
+.chore-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 7px; }
+.checklist { display: grid; gap: 9px; margin-top: 16px; padding-top: 14px; border-top: 1px solid #eee8e4; }
+.checklist-add { display: flex; gap: 8px; }
+.checklist-add input { flex: 1; }
+.checklist-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.checklist-item label { display: flex; align-items: center; gap: 9px; font-weight: 500; }
+.task-done { color: #82766f; text-decoration: line-through; }
+.icon-button { border: 0; padding: 5px 8px; border-radius: 6px; color: #8b5145; background: transparent; font-size: 0.82rem; }
+.icon-button:hover { background: #fbefed; }
+.empty-state { padding: 28px; border: 1px dashed #d9cec7; border-radius: 12px; color: #766a63; text-align: center; }
+.reminder-banner { display: flex; justify-content: space-between; gap: 16px; margin-top: 18px; padding: 16px 18px; border: 1px solid #e6b56b; border-radius: 10px; background: #fffaf0; }
+.reminder-banner ul { margin: 7px 0 0; padding-left: 20px; color: #6b554a; }
+footer { margin-top: 34px; color: #82766f; font-size: 0.8rem; text-align: center; }
+
+@media (max-width: 800px) {
+  .content-grid { grid-template-columns: 1fr; }
+  .form-card { position: static; }
+}
+
+@media (max-width: 600px) {
+  .app-shell { padding: 0 16px 26px; }
+  .account span { display: none; }
+  .welcome { align-items: start; flex-direction: column; padding: 24px; }
+  .summary { width: 100%; }
+  .summary div { flex: 1; min-width: 0; }
+  .chore-main { align-items: start; flex-direction: column; }
+  .chore-actions { justify-content: start; }
+  .checklist-add { align-items: stretch; flex-direction: column; }
+}
