@@ -3,7 +3,7 @@ import cors from "cors";
 import express from "express";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
-import { pool, query, initDatabase } from "./db.js";
+import { pool, query } from "./db.js";
 import { isIsoDate, normalizeReminderDays } from "./domain/dates.js";
 
 const JWT_SECRET = process.env.JWT_SECRET || "lifeadmin-dev-secret-change-in-production";
@@ -148,6 +148,7 @@ apiRouter.get("/chores", authenticate, route(async (req, res) => {
       c.id, c.user_id, c.title, to_char(c.due_date, 'YYYY-MM-DD') as due_date,
       c.category, c.is_done, c.recurrence, c.reminder_days_before,
       to_char(c.recurrence_anchor_date, 'YYYY-MM-DD') as recurrence_anchor_date,
+      c.service, c.authority, c.portal_url,
       c.completed_at, c.created_at,
       coalesce(
         json_agg(
@@ -174,7 +175,16 @@ apiRouter.get("/chores", authenticate, route(async (req, res) => {
 // Chores: Create
 apiRouter.post("/chores", authenticate, route(async (req, res) => {
   const body = req.body && typeof req.body === "object" ? req.body : {};
-  const { title, dueDate, category = "Other", recurrence = "none", reminderDaysBefore = [30, 7, 1] } = body;
+  const {
+    title,
+    dueDate,
+    category = "Other",
+    recurrence = "none",
+    reminderDaysBefore = [30, 7, 1],
+    service = null,
+    authority = null,
+    portalUrl = null,
+  } = body;
 
   if (typeof title !== "string" || title.trim().length === 0 || title.trim().length > 255) {
     throw new HttpError(400, "Enter an obligation name of 1 to 255 characters.");
@@ -194,17 +204,34 @@ apiRouter.post("/chores", authenticate, route(async (req, res) => {
     throw new HttpError(400, error.message);
   }
 
+  const cleanService = typeof service === "string" ? service.trim().slice(0, 255) : null;
+  const cleanAuthority = typeof authority === "string" ? authority.trim().slice(0, 255) : null;
+  const cleanPortalUrl = typeof portalUrl === "string" ? portalUrl.trim().slice(0, 500) : null;
+
   const { rows } = await query(`
     insert into public.chores (
       user_id, title, due_date, category, recurrence,
-      reminder_days_before, recurrence_anchor_date
-    ) values ($1, $2, $3, $4, $5, $6, $7)
+      reminder_days_before, recurrence_anchor_date,
+      service, authority, portal_url
+    ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
     returning
       id, user_id, title, to_char(due_date, 'YYYY-MM-DD') as due_date,
       category, is_done, recurrence, reminder_days_before,
       to_char(recurrence_anchor_date, 'YYYY-MM-DD') as recurrence_anchor_date,
+      service, authority, portal_url,
       completed_at, created_at;
-  `, [req.user.id, title.trim(), dueDate, category, recurrence, reminders, dueDate]);
+  `, [
+    req.user.id,
+    title.trim(),
+    dueDate,
+    category,
+    recurrence,
+    reminders,
+    dueDate,
+    cleanService,
+    cleanAuthority,
+    cleanPortalUrl,
+  ]);
 
   const newChore = rows[0];
   newChore.chore_subtasks = [];
@@ -306,10 +333,6 @@ app.use((error, req, res, next) => {
 });
 
 const port = Number(process.env.PORT || 3000);
-
-if (process.env.DATABASE_URL) {
-  initDatabase().catch(console.error);
-}
 
 if (!process.env.VERCEL) {
   app.listen(port, "0.0.0.0", () => {

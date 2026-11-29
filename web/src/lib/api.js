@@ -29,7 +29,7 @@ export function clearStoredToken() {
   setStoredToken(null);
 }
 
-export async function apiRequest(path, accessToken, options = {}) {
+export async function apiRequest(path, accessToken, options = {}, retries = 1) {
   const token = accessToken || getStoredToken();
   const headers = new Headers(options.headers || {});
   if (token) {
@@ -39,17 +39,26 @@ export async function apiRequest(path, accessToken, options = {}) {
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(`${apiBaseUrl}${path}`, { ...options, headers });
-  if (response.status === 204) return null;
+  try {
+    const response = await fetch(`${apiBaseUrl}${path}`, { ...options, headers });
+    if (response.status === 204) return null;
 
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    if (response.status === 401) {
-      clearStoredToken();
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (response.status === 401) {
+        clearStoredToken();
+      }
+      throw new Error(payload.error || "The request could not be completed.");
     }
-    throw new Error(payload.error || "The request could not be completed.");
+    return payload;
+  } catch (error) {
+    if (retries > 0 && error.name === "TypeError" && error.message?.includes("fetch")) {
+      // Small delay before retry to handle serverless cold start / TLS negotiation
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      return apiRequest(path, accessToken, options, retries - 1);
+    }
+    throw error;
   }
-  return payload;
 }
 
 export async function login(email, password) {

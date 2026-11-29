@@ -8,8 +8,23 @@ import {
   clearStoredToken,
 } from "./lib/api.js";
 
-const CATEGORIES = ["Education", "Fees", "ID & documents", "Health", "Home", "Travel", "Finance", "Other"];
-const REMINDER_OPTIONS = [30, 7, 1];
+const CATEGORIES = [
+  "Education",
+  "Fees",
+  "ID & documents",
+  "Health",
+  "Home",
+  "Travel",
+  "Finance",
+  "Other",
+];
+
+const RECURRENCE_OPTIONS = [
+  { value: "none", label: "Does not repeat" },
+  { value: "weekly", label: "Weekly" },
+  { value: "monthly", label: "Monthly" },
+  { value: "yearly", label: "Yearly" },
+];
 
 function localDateString(date = new Date()) {
   const year = date.getFullYear();
@@ -18,25 +33,61 @@ function localDateString(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
-function dueLabel(date) {
-  const today = localDateString();
-  if (date < today) return "Overdue";
-  if (date === today) return "Due today";
-  return `Due ${new Date(`${date}T00:00:00`).toLocaleDateString()}`;
+function datePlusDays(days, fromDate = new Date()) {
+  const result = new Date(fromDate);
+  result.setDate(result.getDate() + days);
+  return localDateString(result);
+}
+
+function formatDueDate(isoString) {
+  if (!isoString) return "—";
+  try {
+    const parts = isoString.split("-");
+    const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    return d.toLocaleDateString("en-US", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+  } catch {
+    return isoString;
+  }
+}
+
+function formatRecurrence(recurrence) {
+  switch (recurrence) {
+    case "yearly":
+      return "Every 1 years";
+    case "monthly":
+      return "Monthly";
+    case "weekly":
+      return "Weekly";
+    case "none":
+    default:
+      return "Does not repeat";
+  }
+}
+
+function formatServiceAuthority(service, authority) {
+  const s = service?.trim();
+  const a = authority?.trim();
+  if (s && a) return `${s} - ${a}`;
+  if (s) return s;
+  if (a) return a;
+  return "—";
 }
 
 function AuthForm({ onAuthSuccess }) {
   const [mode, setMode] = useState("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function submit(event) {
     event.preventDefault();
     setError("");
-    setMessage("");
     setBusy(true);
     try {
       if (mode === "signup") {
@@ -62,371 +113,610 @@ function AuthForm({ onAuthSuccess }) {
         <form className="stack" onSubmit={submit}>
           <label>
             Email
-            <input autoComplete="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+            <input
+              autoComplete="email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              required
+            />
           </label>
           <label>
             Password
-            <input autoComplete={mode === "signup" ? "new-password" : "current-password"} type="password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required />
+            <input
+              autoComplete={mode === "signup" ? "new-password" : "current-password"}
+              type="password"
+              minLength={8}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              required
+            />
           </label>
-          {error && <p className="message error">{error}</p>}
-          {message && <p className="message success">{message}</p>}
+          {error && <div className="message error">{error}</div>}
           <button className="button primary" disabled={busy} type="submit">
             {busy ? "Please wait..." : mode === "signup" ? "Create account" : "Sign in"}
           </button>
         </form>
-        <button className="link-button" onClick={() => { setMode(mode === "signup" ? "signin" : "signup"); setError(""); setMessage(""); }}>
-          {mode === "signup" ? "Already have an account? Sign in" : "New here? Create an account"}
+        <button
+          className="link-button"
+          type="button"
+          onClick={() => {
+            setMode(mode === "signup" ? "signin" : "signup");
+            setError("");
+          }}
+        >
+          {mode === "signup"
+            ? "Already have an account? Sign in"
+            : "Don't have an account? Create one"}
         </button>
       </section>
     </main>
   );
 }
 
-function NewChoreForm({ onCreate, busy }) {
+function NewObligationModal({ isOpen, onClose, onCreate, busy }) {
   const [title, setTitle] = useState("");
+  const [category, setCategory] = useState("Education");
   const [dueDate, setDueDate] = useState(localDateString());
-  const [category, setCategory] = useState("Other");
   const [recurrence, setRecurrence] = useState("none");
-  const [reminders, setReminders] = useState(REMINDER_OPTIONS);
+  const [service, setService] = useState("");
+  const [authority, setAuthority] = useState("");
+  const [portalUrl, setPortalUrl] = useState("");
+  const [reminders, setReminders] = useState([30, 7, 1]);
+  const [fileAttached, setFileAttached] = useState(null);
+
+  if (!isOpen) return null;
 
   function toggleReminder(days) {
-    setReminders((current) => current.includes(days)
-      ? current.filter((value) => value !== days)
-      : [...current, days].sort((a, b) => b - a));
+    setReminders((curr) =>
+      curr.includes(days) ? curr.filter((d) => d !== days) : [...curr, days].sort((a, b) => b - a)
+    );
   }
 
-  async function submit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-    const created = await onCreate({ title, dueDate, category, recurrence, reminderDaysBefore: reminders });
+    const created = await onCreate({
+      title,
+      category,
+      dueDate,
+      recurrence,
+      service,
+      authority,
+      portalUrl,
+      reminderDaysBefore: reminders,
+    });
     if (created) {
       setTitle("");
-      setDueDate(localDateString());
-      setCategory("Other");
-      setRecurrence("none");
-      setReminders(REMINDER_OPTIONS);
+      setService("");
+      setAuthority("");
+      setPortalUrl("");
+      setFileAttached(null);
+      onClose();
     }
   }
 
   return (
-    <form className="form-card stack" onSubmit={submit}>
-      <div>
-        <p className="eyebrow">NEW OBLIGATION</p>
-        <h2>Add something to remember</h2>
-      </div>
-      <label>
-        Name
-        <input maxLength={255} placeholder="e.g. Renew driving licence" value={title} onChange={(event) => setTitle(event.target.value)} required />
-      </label>
-      <div className="form-grid">
-        <label>
-          Due date
-          <input type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} required />
-        </label>
-        <label>
-          Category
-          <select value={category} onChange={(event) => setCategory(event.target.value)}>
-            {CATEGORIES.map((item) => <option key={item}>{item}</option>)}
-          </select>
-        </label>
-        <label>
-          Repeat
-          <select value={recurrence} onChange={(event) => setRecurrence(event.target.value)}>
-            <option value="none">Does not repeat</option>
-            <option value="weekly">Weekly</option>
-            <option value="monthly">Monthly</option>
-            <option value="yearly">Yearly</option>
-          </select>
-        </label>
-      </div>
-      <fieldset>
-        <legend>Remind me</legend>
-        <div className="reminder-options">
-          {REMINDER_OPTIONS.map((days) => (
-            <label className="check-option" key={days}>
-              <input checked={reminders.includes(days)} onChange={() => toggleReminder(days)} type="checkbox" />
-              {days} {days === 1 ? "day" : "days"} before
-            </label>
-          ))}
-        </div>
-        <p className="help-text">Reminders appear in the app when it is open. Missed reminders are shown the next time you sign in.</p>
-      </fieldset>
-      <button className="button primary" disabled={busy} type="submit">{busy ? "Saving..." : "Add obligation"}</button>
-    </form>
-  );
-}
-
-function Checklist({ chore, token, onError, onRefresh }) {
-  const [title, setTitle] = useState("");
-  const tasks = chore.chore_subtasks || [];
-
-  async function addTask(event) {
-    event.preventDefault();
-    try {
-      await apiRequest(`/api/chores/${chore.id}/subtasks`, token, {
-        method: "POST",
-        body: JSON.stringify({ title }),
-      });
-      setTitle("");
-      await onRefresh();
-    } catch (error) {
-      onError(error.message);
-    }
-  }
-
-  async function updateTask(task, changes) {
-    try {
-      if (changes.delete) {
-        await apiRequest(`/api/chores/${chore.id}/subtasks/${task.id}`, token, { method: "DELETE" });
-      } else {
-        await apiRequest(`/api/chores/${chore.id}/subtasks/${task.id}`, token, {
-          method: "PATCH",
-          body: JSON.stringify({ isDone: changes.isDone }),
-        });
-      }
-      await onRefresh();
-    } catch (error) {
-      onError(error.message);
-    }
-  }
-
-  return (
-    <div className="checklist">
-      <form className="checklist-add" onSubmit={addTask}>
-        <input maxLength={255} placeholder="Add a step" value={title} onChange={(event) => setTitle(event.target.value)} required />
-        <button className="button secondary" type="submit">Add step</button>
-      </form>
-      {tasks.length === 0 && <p className="muted small">No steps yet.</p>}
-      {tasks.map((task) => (
-        <div className="checklist-item" key={task.id}>
-          <label className={task.is_done ? "task-done" : ""}>
-            <input checked={task.is_done} onChange={(event) => updateTask(task, { isDone: event.target.checked })} type="checkbox" />
-            {task.title}
-          </label>
-          <button aria-label={`Remove ${task.title}`} className="icon-button" onClick={() => updateTask(task, { delete: true })} type="button">Remove</button>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function ChoreCard({ chore, token, onComplete, onDelete, onError, onRefresh }) {
-  const [showChecklist, setShowChecklist] = useState(false);
-  const steps = chore.chore_subtasks || [];
-  const completedSteps = steps.filter((task) => task.is_done).length;
-  const status = chore.is_done ? "Completed" : dueLabel(chore.due_date);
-
-  return (
-    <article className={`chore-card${chore.is_done ? " completed" : ""}`}>
-      <div className="chore-main">
-        <div className="chore-copy">
-          <span className={`status${status === "Overdue" ? " overdue" : ""}`}>{status}</span>
-          <h3>{chore.title}</h3>
-          <p className="muted">{chore.category} · {new Date(`${chore.due_date}T00:00:00`).toLocaleDateString()}</p>
-          <p className="small muted">
-            {chore.recurrence === "none" ? "Does not repeat" : `Repeats ${chore.recurrence}`}
-            {steps.length > 0 && ` · ${completedSteps}/${steps.length} steps done`}
-          </p>
-        </div>
-        <div className="chore-actions">
-          {!chore.is_done && <button className="button primary compact" onClick={() => onComplete(chore.id)}>Complete</button>}
-          <button className="button secondary compact" onClick={() => setShowChecklist(!showChecklist)}>
-            {showChecklist ? "Hide steps" : "Steps"}
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-titlebar">
+          <span>New obligation</span>
+          <button className="modal-close-btn" type="button" onClick={onClose}>
+            ×
           </button>
-          <button className="button danger compact" onClick={() => onDelete(chore.id)}>Delete</button>
         </div>
+
+        <div className="modal-banner">Build a reminder that works for you</div>
+
+        <form onSubmit={handleSubmit} className="modal-body">
+          <div className="modal-section-header">
+            <h4>OBLIGATION DETAILS</h4>
+            <p>Add the essentials now. You can always refine this later.</p>
+          </div>
+
+          <div className="form-row">
+            <label>Name</label>
+            <input
+              type="text"
+              required
+              placeholder="e.g. Renew driving licence"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </div>
+
+          <div className="form-row">
+            <label>Category</label>
+            <select value={category} onChange={(e) => setCategory(e.target.value)}>
+              {CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="form-row">
+            <label>Due date</label>
+            <input
+              type="date"
+              required
+              value={dueDate}
+              onChange={(e) => setDueDate(e.target.value)}
+            />
+          </div>
+
+          <div className="form-row">
+            <label>Repeat</label>
+            <div className="repeat-row">
+              <select value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
+                {RECURRENCE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="form-row">
+            <label>Service</label>
+            <input
+              type="text"
+              placeholder="e.g. Driving licence renewal"
+              value={service}
+              onChange={(e) => setService(e.target.value)}
+            />
+          </div>
+
+          <div className="form-row">
+            <label>Authority</label>
+            <input
+              type="text"
+              placeholder="e.g. RTO / College office"
+              value={authority}
+              onChange={(e) => setAuthority(e.target.value)}
+            />
+          </div>
+
+          <div className="form-row">
+            <label>Official portal</label>
+            <input
+              type="url"
+              placeholder="https://..."
+              value={portalUrl}
+              onChange={(e) => setPortalUrl(e.target.value)}
+            />
+          </div>
+
+          <div className="form-row">
+            <label>Supporting file</label>
+            <div className="file-input-wrapper">
+              <input
+                type="file"
+                id="modal-file-input"
+                style={{ display: "none" }}
+                onChange={(e) => setFileAttached(e.target.files?.[0]?.name || null)}
+              />
+              <button
+                type="button"
+                className="choose-file-btn"
+                onClick={() => document.getElementById("modal-file-input")?.click()}
+              >
+                Choose file
+              </button>
+              <span className="file-name-text">
+                {fileAttached || "Optional PDF or image"}
+              </span>
+            </div>
+          </div>
+
+          <div className="modal-reminders">
+            <label className="reminders-label">Remind me before due:</label>
+            <div className="reminders-checkboxes">
+              {[30, 7, 1].map((days) => (
+                <label key={days} className="remind-chk">
+                  <input
+                    type="checkbox"
+                    checked={reminders.includes(days)}
+                    onChange={() => toggleReminder(days)}
+                  />
+                  {days} {days === 1 ? "day" : "days"} before
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="modal-actions">
+            <button className="button primary" type="submit" disabled={busy}>
+              {busy ? "Saving..." : "Add obligation"}
+            </button>
+            <button
+              className="button cancel-btn"
+              type="button"
+              onClick={onClose}
+              disabled={busy}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
       </div>
-      {showChecklist && <Checklist chore={chore} token={token} onError={onError} onRefresh={onRefresh} />}
-    </article>
+    </div>
   );
 }
 
 export default function App() {
   const [session, setSession] = useState(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const [bootstrapped, setBootstrapped] = useState(false);
   const [chores, setChores] = useState([]);
-  const [reminders, setReminders] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState("overview");
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [filter, setFilter] = useState("open");
+  const [actionError, setActionError] = useState("");
 
-  useEffect(() => {
-    const token = getStoredToken();
-    if (!token) {
-      setAuthLoading(false);
-      return;
+  const refreshChores = useCallback(async (token) => {
+    try {
+      const data = await apiRequest("/api/chores", token);
+      setChores(data || []);
+    } catch (err) {
+      console.error("Failed to load obligations:", err);
+      setActionError(err.message || "Failed to load obligations.");
     }
-
-    getCurrentUser(token)
-      .then((user) => {
-        setSession({ user, access_token: token });
-      })
-      .catch(() => {
-        clearStoredToken();
-        setSession(null);
-      })
-      .finally(() => {
-        setAuthLoading(false);
-      });
   }, []);
 
-  const refreshChores = useCallback(async () => {
-    if (!session) return;
-    const data = await apiRequest("/api/chores", session.access_token);
-    setChores(data);
-  }, [session]);
-
-  const checkReminders = useCallback(async () => {
-    if (!session) return;
-    const today = localDateString();
-    const data = await apiRequest(`/api/reminders?today=${today}`, session.access_token);
-    setReminders((current) => {
-      const byChore = new Map(current.map((item) => [item.chore_id, item]));
-      for (const reminder of data) byChore.set(reminder.chore_id, reminder);
-      return [...byChore.values()];
-    });
-  }, [session]);
-
   useEffect(() => {
-    if (!session) {
-      setChores([]);
-      setReminders([]);
-      setLoading(false);
-      return undefined;
+    async function initSession() {
+      const storedToken = getStoredToken();
+      if (!storedToken) {
+        setBootstrapped(true);
+        return;
+      }
+      try {
+        const user = await getCurrentUser(storedToken);
+        setSession({ user, access_token: storedToken });
+        await refreshChores(storedToken);
+      } catch (err) {
+        clearStoredToken();
+        setSession(null);
+      } finally {
+        setBootstrapped(true);
+      }
     }
-    let active = true;
-    setLoading(true);
-    Promise.all([refreshChores(), checkReminders()])
-      .catch((requestError) => { if (active) setError(requestError.message); })
-      .finally(() => { if (active) setLoading(false); });
-    const timer = window.setInterval(() => {
-      checkReminders().catch((requestError) => { if (active) setError(requestError.message); });
-    }, 60_000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [session, refreshChores, checkReminders]);
+    initSession();
+  }, [refreshChores]);
 
-  const visibleChores = useMemo(() => chores.filter((chore) => (
-    filter === "all" || (filter === "completed" ? chore.is_done : !chore.is_done)
-  )), [chores, filter]);
+  function handleAuthSuccess(sessionData) {
+    setSession(sessionData);
+    refreshChores(sessionData.access_token);
+  }
 
-  async function createChore(values) {
-    setError("");
+  function handleSignOut() {
+    clearStoredToken();
+    setSession(null);
+    setChores([]);
+  }
+
+  async function handleCreateObligation(data) {
+    if (!session?.access_token) return false;
     setBusy(true);
+    setActionError("");
     try {
       await apiRequest("/api/chores", session.access_token, {
         method: "POST",
-        body: JSON.stringify(values),
+        body: JSON.stringify(data),
       });
-      await refreshChores();
+      await refreshChores(session.access_token);
       return true;
-    } catch (requestError) {
-      setError(requestError.message);
+    } catch (err) {
+      setActionError(err.message || "Could not add obligation.");
       return false;
     } finally {
       setBusy(false);
     }
   }
 
-  async function completeChore(choreId) {
-    setError("");
+  async function handleCompleteObligation(choreId) {
+    if (!session?.access_token) return;
     try {
-      await apiRequest(`/api/chores/${choreId}/complete`, session.access_token, { method: "POST" });
-      await refreshChores();
-    } catch (requestError) {
-      setError(requestError.message);
+      await apiRequest(`/api/chores/${choreId}/complete`, session.access_token, {
+        method: "POST",
+      });
+      await refreshChores(session.access_token);
+    } catch (err) {
+      setActionError(err.message || "Could not complete obligation.");
     }
   }
 
-  async function deleteChore(choreId) {
-    if (!window.confirm("Delete this obligation and its checklist?")) return;
-    setError("");
+  async function handleDeleteObligation(choreId) {
+    if (!session?.access_token) return;
+    if (!confirm("Are you sure you want to delete this obligation?")) return;
     try {
-      await apiRequest(`/api/chores/${choreId}`, session.access_token, { method: "DELETE" });
-      setChores((current) => current.filter((chore) => chore.id !== choreId));
-    } catch (requestError) {
-      setError(requestError.message);
+      await apiRequest(`/api/chores/${choreId}`, session.access_token, {
+        method: "DELETE",
+      });
+      await refreshChores(session.access_token);
+    } catch (err) {
+      setActionError(err.message || "Could not delete obligation.");
     }
   }
 
-  function signOut() {
-    clearStoredToken();
-    setSession(null);
-    setChores([]);
-    setReminders([]);
+  const today = localDateString();
+  const next30DaysDate = datePlusDays(30);
+
+  const openChores = useMemo(() => {
+    return chores.filter((c) => !c.is_done);
+  }, [chores]);
+
+  const overdueChores = useMemo(() => {
+    return openChores.filter((c) => c.due_date < today);
+  }, [openChores, today]);
+
+  const dueSoonChores = useMemo(() => {
+    return openChores.filter(
+      (c) => c.due_date >= today && c.due_date <= next30DaysDate
+    );
+  }, [openChores, today, next30DaysDate]);
+
+  const completedChores = useMemo(() => {
+    return chores.filter((c) => c.is_done);
+  }, [chores]);
+
+  const displayedChores = useMemo(() => {
+    switch (activeTab) {
+      case "due_soon":
+        return dueSoonChores;
+      case "overdue":
+        return overdueChores;
+      case "completed":
+        return completedChores;
+      case "overview":
+      default:
+        return openChores;
+    }
+  }, [activeTab, openChores, dueSoonChores, overdueChores, completedChores]);
+
+  if (!bootstrapped) {
+    return (
+      <div className="auth-page">
+        <p className="muted">Loading LifeAdmin...</p>
+      </div>
+    );
   }
 
-  if (authLoading) return <main className="auth-page"><p className="muted">Loading LifeAdmin...</p></main>;
-  if (!session) return <AuthForm onAuthSuccess={(sess) => setSession(sess)} />;
+  if (!session) {
+    return <AuthForm onAuthSuccess={handleAuthSuccess} />;
+  }
 
   return (
-    <main className="app-shell">
-      <header className="topbar">
-        <a className="brand" href="/">LifeAdmin</a>
-        <div className="account">
-          <span>{session.user.email}</span>
-          <button className="button secondary compact" onClick={signOut}>Sign out</button>
+    <div className="desktop-layout">
+      {/* Top Header */}
+      <header className="desktop-header">
+        <div className="header-brand-group">
+          <div className="header-title">
+            LifeAdmin <span className="header-divider">|</span>{" "}
+            <span className="header-subtitle-tag">PERSONAL ADMIN</span>
+          </div>
+          <p className="header-description">
+            A considered place for the details that keep life moving.
+          </p>
+        </div>
+        <div className="header-actions">
+          <button className="signout-btn" onClick={handleSignOut} title="Sign out of LifeAdmin">
+            Sign out
+          </button>
         </div>
       </header>
 
-      <section className="welcome">
-        <div>
-          <p className="eyebrow">YOUR PERSONAL ADMIN</p>
-          <h1>Keep life moving.</h1>
-          <p className="muted">A clear view of the things you need to remember.</p>
-        </div>
-        <div className="summary">
-          <div><strong>{chores.filter((chore) => !chore.is_done).length}</strong><span>Open</span></div>
-          <div><strong>{chores.filter((chore) => !chore.is_done && chore.due_date < localDateString()).length}</strong><span>Overdue</span></div>
-          <div><strong>{chores.filter((chore) => !chore.is_done && chore.due_date >= localDateString()).length}</strong><span>Upcoming</span></div>
-        </div>
-      </section>
+      <div className="desktop-workspace">
+        {/* Left Sidebar */}
+        <aside className="desktop-sidebar">
+          <div className="sidebar-section-title">Personal admin</div>
+          <nav className="sidebar-nav">
+            <button
+              className={`sidebar-tab ${activeTab === "overview" ? "active" : ""}`}
+              onClick={() => setActiveTab("overview")}
+            >
+              <span className="tab-icon">⌂</span>
+              <span>Overview</span>
+            </button>
+            <button
+              className={`sidebar-tab ${activeTab === "due_soon" ? "active" : ""}`}
+              onClick={() => setActiveTab("due_soon")}
+            >
+              <span className="tab-icon">⏱</span>
+              <span>Due soon</span>
+            </button>
+            <button
+              className={`sidebar-tab ${activeTab === "overdue" ? "active" : ""}`}
+              onClick={() => setActiveTab("overdue")}
+            >
+              <span className="tab-icon">!</span>
+              <span>Overdue</span>
+            </button>
+            <button
+              className={`sidebar-tab ${activeTab === "completed" ? "active" : ""}`}
+              onClick={() => setActiveTab("completed")}
+            >
+              <span className="tab-icon">✓</span>
+              <span>Completed</span>
+            </button>
+          </nav>
 
-      {error && <div className="message error" role="alert">{error}</div>}
-      {reminders.length > 0 && (
-        <aside className="reminder-banner" role="status">
-          <div>
-            <strong>Reminder{reminders.length === 1 ? "" : "s"} for you</strong>
-            <ul>{reminders.map((item) => <li key={item.chore_id}>{item.title} — {dueLabel(item.due_date)}</li>)}</ul>
+          <div className="sidebar-new-btn-wrapper">
+            <button
+              className="sidebar-new-btn"
+              onClick={() => setIsModalOpen(true)}
+            >
+              + New obligation
+            </button>
           </div>
-          <button className="icon-button" onClick={() => setReminders([])}>Dismiss</button>
         </aside>
-      )}
 
-      <div className="content-grid">
-        <NewChoreForm onCreate={createChore} busy={busy} />
-        <section className="obligations">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">YOUR LIST</p>
-              <h2>Obligations</h2>
+        {/* Main Content Area */}
+        <main className="desktop-main">
+          {actionError && (
+            <div className="action-error-banner">
+              {actionError}
+              <button onClick={() => setActionError("")}>×</button>
             </div>
-            <select aria-label="Filter obligations" value={filter} onChange={(event) => setFilter(event.target.value)}>
-              <option value="open">Open</option>
-              <option value="completed">Completed</option>
-              <option value="all">Everything</option>
-            </select>
-          </div>
-          {loading && <p className="muted">Loading obligations...</p>}
-          {!loading && visibleChores.length === 0 && <div className="empty-state">Nothing here yet. Add an obligation to get started.</div>}
-          <div className="chore-list">
-            {visibleChores.map((chore) => (
-              <ChoreCard
-                chore={chore}
-                key={chore.id}
-                token={session.access_token}
-                onComplete={completeChore}
-                onDelete={deleteChore}
-                onError={setError}
-                onRefresh={refreshChores}
-              />
-            ))}
-          </div>
-        </section>
+          )}
+
+          {/* Metric Summary Cards */}
+          <section className="metrics-row">
+            <div className="metric-card metric-open" onClick={() => setActiveTab("overview")}>
+              <div className="metric-header">
+                <span>OPEN</span>
+                <span className="metric-arrow">→</span>
+              </div>
+              <div className="metric-count">{openChores.length}</div>
+              <div className="metric-footer">things to act on</div>
+            </div>
+
+            <div className="metric-card metric-due-soon" onClick={() => setActiveTab("due_soon")}>
+              <div className="metric-header">
+                <span>NEXT 30 DAYS</span>
+                <span className="metric-icon">⏱</span>
+              </div>
+              <div className="metric-count">{dueSoonChores.length}</div>
+              <div className="metric-footer">approaching</div>
+            </div>
+
+            <div className="metric-card metric-overdue" onClick={() => setActiveTab("overdue")}>
+              <div className="metric-header">
+                <span>OVERDUE</span>
+                <span className="metric-alert-icon">!</span>
+              </div>
+              <div className="metric-count">{overdueChores.length}</div>
+              <div className="metric-footer">needs attention</div>
+            </div>
+          </section>
+
+          {/* Overdue Alert Banner */}
+          {overdueChores.length > 0 && (
+            <div className="overdue-alert-banner">
+              <span className="alert-bang">!</span>
+              <span>
+                You have {overdueChores.length} overdue obligation
+                {overdueChores.length === 1 ? "" : "s"} that needs attention.
+              </span>
+            </div>
+          )}
+
+          {/* Data Grid Table */}
+          <section className="table-container">
+            {displayedChores.length === 0 ? (
+              <div className="empty-state-view">
+                {activeTab === "due_soon" && (
+                  <p className="empty-state-message">
+                    Nothing urgent yet — add an obligation to get started.
+                  </p>
+                )}
+                {activeTab === "overdue" && (
+                  <p className="empty-state-message">
+                    No overdue obligations — all clear!
+                  </p>
+                )}
+                {activeTab === "completed" && (
+                  <p className="empty-state-message">
+                    No completed obligations yet.
+                  </p>
+                )}
+                {activeTab === "overview" && (
+                  <p className="empty-state-message">
+                    No obligations yet — click "+ New obligation" to get started.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <table className="desktop-table">
+                <thead>
+                  <tr>
+                    <th className="col-obligation">OBLIGATION</th>
+                    <th className="col-category">CATEGORY</th>
+                    <th className="col-service">SERVICE / AUTHORITY</th>
+                    <th className="col-due">DUE DATE</th>
+                    <th className="col-repeats">REPEATS</th>
+                    <th className="col-status">STATUS</th>
+                    <th className="col-actions">ACTIONS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {displayedChores.map((chore) => {
+                    const isOverdue = !chore.is_done && chore.due_date < today;
+                    return (
+                      <tr key={chore.id} className={chore.is_done ? "row-done" : ""}>
+                        <td className="col-obligation">
+                          <span className="obligation-title">{chore.title}</span>
+                        </td>
+                        <td className="col-category">{chore.category || "Other"}</td>
+                        <td className="col-service">
+                          {formatServiceAuthority(chore.service, chore.authority)}
+                        </td>
+                        <td className={`col-due ${isOverdue ? "text-overdue" : ""}`}>
+                          {formatDueDate(chore.due_date)}
+                        </td>
+                        <td className="col-repeats">
+                          {formatRecurrence(chore.recurrence)}
+                        </td>
+                        <td className="col-status">
+                          {chore.is_done ? (
+                            <span className="status-label status-completed">Completed</span>
+                          ) : isOverdue ? (
+                            <span className="status-label status-overdue">Overdue</span>
+                          ) : (
+                            <span className="status-label status-open">Open</span>
+                          )}
+                        </td>
+                        <td className="col-actions">
+                          <div className="action-btn-group">
+                            {!chore.is_done && (
+                              <button
+                                className="row-action-btn complete-btn"
+                                onClick={() => handleCompleteObligation(chore.id)}
+                                title="Mark as completed"
+                              >
+                                Complete
+                              </button>
+                            )}
+                            {chore.portal_url && (
+                              <a
+                                href={chore.portal_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="row-action-btn portal-btn"
+                                title="Open official portal"
+                              >
+                                Portal
+                              </a>
+                            )}
+                            <button
+                              className="row-action-btn delete-btn"
+                              onClick={() => handleDeleteObligation(chore.id)}
+                              title="Delete obligation"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </section>
+        </main>
       </div>
-      <footer>LifeAdmin · Your obligations are private to your account.</footer>
-    </main>
+
+      {/* New Obligation Modal */}
+      <NewObligationModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onCreate={handleCreateObligation}
+        busy={busy}
+      />
+    </div>
   );
 }
