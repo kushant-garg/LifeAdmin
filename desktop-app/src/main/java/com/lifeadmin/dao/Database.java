@@ -89,6 +89,16 @@ public class Database implements AutoCloseable {
         )
         """,
         "CREATE INDEX IF NOT EXISTS idx_qr_user ON qr_tokens(user_id)",
+        """
+        CREATE TABLE IF NOT EXISTS scan_log (
+            id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            scanner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            student_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            scanned_at TEXT    NOT NULL,
+            result     TEXT    NOT NULL
+        )
+        """,
+        "CREATE INDEX IF NOT EXISTS idx_scan_log_time ON scan_log(scanned_at)",
         "CREATE INDEX IF NOT EXISTS idx_chores_due ON chores(due_date)",
         "CREATE INDEX IF NOT EXISTS idx_documents_chore ON documents(chore_id)"
     };

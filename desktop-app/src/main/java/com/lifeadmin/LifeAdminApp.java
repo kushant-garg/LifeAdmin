@@ -8,6 +8,8 @@ import com.lifeadmin.dao.ProfileDao;
 import com.lifeadmin.dao.QrDao;
 import com.lifeadmin.service.QrService;
 import com.lifeadmin.service.ScanService;
+import com.lifeadmin.service.ScanLogService;
+import com.lifeadmin.dao.ScanLogDao;
 import com.lifeadmin.service.ProfileService;
 import com.lifeadmin.dao.UserDao;
 import com.lifeadmin.mail.MailSender;
@@ -63,8 +65,10 @@ public class LifeAdminApp extends Application {
             profiles.setOnIdCardRemoved(qrDao::revokeAll);
             QrService qr = new QrService(qrDao, profiles, session, clock, QrService.lifetimeFrom(config));
             ScanService scans = new ScanService(qr, new UserDao(database), new ProfileDao(database), session, clock);
+            ScanLogService scanLog = new ScanLogService(new ScanLogDao(database), session);
+            scans.setListener(scanLog); // every scan is written to the scan log
             AppContext ctx = new AppContext(config, session, users, otp, mail, chores, documents, profiles, qr,
-                    scans, getHostServices());
+                    scans, scanLog, getHostServices());
 
             // Create the authority accounts from config.properties (hashing is slow, so in the background).
             // Log-ins also run on the same worker, so they always happen after this.
