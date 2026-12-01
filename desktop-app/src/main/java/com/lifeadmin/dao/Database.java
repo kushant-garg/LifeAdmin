@@ -99,6 +99,14 @@ public class Database implements AutoCloseable {
         )
         """,
         "CREATE INDEX IF NOT EXISTS idx_scan_log_time ON scan_log(scanned_at)",
+        """
+        CREATE TABLE IF NOT EXISTS chore_subtasks (
+            id       INTEGER PRIMARY KEY AUTOINCREMENT,
+            chore_id INTEGER NOT NULL REFERENCES chores(id) ON DELETE CASCADE,
+            title    TEXT    NOT NULL,
+            done     INTEGER NOT NULL DEFAULT 0
+        )
+        """,
         "CREATE INDEX IF NOT EXISTS idx_chores_due ON chores(due_date)",
         "CREATE INDEX IF NOT EXISTS idx_documents_chore ON documents(chore_id)"
     };

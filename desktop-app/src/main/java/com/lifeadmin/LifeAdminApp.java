@@ -68,7 +68,8 @@ public class LifeAdminApp extends Application {
             ScanLogService scanLog = new ScanLogService(new ScanLogDao(database), session);
             scans.setListener(scanLog); // every scan is written to the scan log
             AppContext ctx = new AppContext(config, session, users, otp, mail, chores, documents, profiles, qr,
-                    scans, scanLog, getHostServices());
+                    scans, scanLog, new com.lifeadmin.service.ChecklistService(
+                            new com.lifeadmin.dao.SubtaskDao(database), chores, session), getHostServices());
 
             // Create the authority accounts from config.properties (hashing is slow, so in the background).
             // Log-ins also run on the same worker, so they always happen after this.

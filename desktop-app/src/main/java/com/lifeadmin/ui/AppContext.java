@@ -19,7 +19,8 @@ import java.util.List;
 /** Everything the screens need, created once at start-up and passed around. */
 public record AppContext(Config config, Session session, UserService users, OtpService otp, MailSender mail,
                          ChoreService chores, DocumentService documents, ProfileService profiles,
-                         QrService qr, ScanService scans, ScanLogService scanLog, HostServices host) {
+                         QrService qr, ScanService scans, ScanLogService scanLog, com.lifeadmin.service.ChecklistService checklist,
+                         HostServices host) {
 
     /** Hostel names for the profile picker, from college.hostels in config.properties (comma separated). */
     public List<String> hostels() {

@@ -554,7 +554,7 @@ public class DashboardView extends StackPane {
         VBox docsBox = new VBox();
         DropZone attach = new DropZone(false, "Drop files to attach", "", p -> true, "",
                 file -> attachFile(c, file));
-        details.getChildren().addAll(docsBox, attach);
+        details.getChildren().addAll(docsBox, attach, checklistSection(c));
         Background.run(() -> documents.documentsFor(c), (List<Document> docs) -> {
             if (docs.isEmpty() || !c.equals(selected())) {
                 return; // nothing to show, or the user already picked another chore
@@ -567,6 +567,57 @@ public class DashboardView extends StackPane {
             list.setCellFactory(lv -> new DocumentCell());
             docsBox.getChildren().setAll(list);
         }, e -> Alerts.error(window(), "Couldn't load the documents", e));
+    }
+
+    /** "Checklist": sub-tasks with tick boxes, a box to add a step, and a remove button per step. */
+    private VBox checklistSection(Chore c) {
+        Region divider = new Region();
+        divider.getStyleClass().add("divider");
+        Label title = new Label("Checklist");
+        title.getStyleClass().add("section-title");
+        VBox items = new VBox(4);
+        items.setId("checklist-items");
+        TextField add = new TextField();
+        add.setPromptText("Add a step, then press Enter");
+        add.setId("checklist-add");
+        Runnable[] reload = new Runnable[1];
+        reload[0] = () -> Background.run(() -> ctx.checklist().items(c.getId()), list -> {
+            long done = list.stream().filter(com.lifeadmin.dao.SubtaskDao.Subtask::done).count();
+            title.setText(list.isEmpty() ? "Checklist" : "Checklist  " + done + " of " + list.size());
+            items.getChildren().clear();
+            for (var s : list) {
+                javafx.scene.control.CheckBox box = new javafx.scene.control.CheckBox(s.title());
+                box.setSelected(s.done());
+                box.setWrapText(true);
+                box.setOnAction(e -> Background.run(() -> {
+                    ctx.checklist().setDone(s.id(), box.isSelected());
+                    return null;
+                }, r -> reload[0].run(), err -> Alerts.error(window(), "Couldn't update the step", err)));
+                Button remove = new Button(null, Icons.of(Icons.TRASH, 13));
+                remove.getStyleClass().addAll("quiet", "danger");
+                remove.setOnAction(e -> Background.run(() -> {
+                    ctx.checklist().delete(s.id());
+                    return null;
+                }, r -> reload[0].run(), err -> Alerts.error(window(), "Couldn't remove the step", err)));
+                Region grow = new Region();
+                HBox.setHgrow(grow, Priority.ALWAYS);
+                HBox row = new HBox(6, box, grow, remove);
+                row.setAlignment(Pos.CENTER_LEFT);
+                items.getChildren().add(row);
+            }
+        }, e -> { });
+        add.setOnAction(e -> {
+            String text = add.getText();
+            Background.run(() -> {
+                ctx.checklist().add(c.getId(), text);
+                return null;
+            }, r -> {
+                add.clear();
+                reload[0].run();
+            }, err -> Alerts.warn(window(), "Couldn't add the step", err.getMessage()));
+        });
+        reload[0].run();
+        return new VBox(8, divider, title, items, add);
     }
 
     private HBox infoRow(String key, String value) {
