@@ -205,6 +205,20 @@ class OtpServiceTest {
     }
 
     @Test
+    void firstRealSignupTakesOverThePhaseOnePlaceholdersChores() {
+        UserDao userDao = new UserDao(db);
+        ChoreDao choreDao = new ChoreDao(db);
+        User placeholder = userDao.insert(new User(UserService.LOCAL_STUDENT_EMAIL_PREFIX + "thapar.edu",
+                "LOCAL00000", "Local student", "x", com.lifeadmin.model.Role.STUDENT, false));
+        choreDao.insert(new com.lifeadmin.model.Chore("Old chore", java.time.LocalDate.now()), placeholder.getId());
+
+        User real = users.completeSignup(otp.verifySignupCode(EMAIL, requestCode()), "secret123".toCharArray());
+
+        assertEquals(1, choreDao.findAll(real.getId()).size());
+        assertTrue(userDao.findById(placeholder.getId()).isEmpty(), "placeholder account is removed");
+    }
+
+    @Test
     void emailIsSentOnABackgroundThread() throws Exception {
         ExecutorService pool = Executors.newSingleThreadExecutor(r -> new Thread(r, "mail-sender"));
         AtomicReference<String> sendingThread = new AtomicReference<>();

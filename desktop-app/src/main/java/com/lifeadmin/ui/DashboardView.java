@@ -5,11 +5,12 @@ import com.lifeadmin.model.ChoreStatus;
 import com.lifeadmin.model.Document;
 import com.lifeadmin.model.DocumentType;
 import com.lifeadmin.model.Recurrence;
+import com.lifeadmin.model.User;
 import com.lifeadmin.ocr.DocumentImages;
 import com.lifeadmin.service.ChoreFilter;
 import com.lifeadmin.service.ChoreService;
 import com.lifeadmin.service.DocumentService;
-import javafx.animation.TranslateTransition;
+import com.lifeadmin.util.Background;
 import javafx.application.HostServices;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.geometry.Insets;
@@ -44,7 +45,6 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
 import javafx.stage.Window;
-import javafx.util.Duration;
 
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -53,6 +53,8 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 
 /**
  * The main window: a Windows Settings style sidebar on the left, and on the
@@ -88,12 +90,25 @@ public class DashboardView extends StackPane {
     private final Label dropMessage = new Label();
     private final Label dropHint = new Label();
 
-    private Map<Long, Integer> docCounts = Map.of();
+    private final User user;
+    private final Runnable onLogout;
 
-    public DashboardView(ChoreService chores, DocumentService documents, HostServices hostServices) {
-        this.chores = chores;
-        this.documents = documents;
-        this.hostServices = hostServices;
+    private Map<Long, Integer> docCounts = Map.of();
+    private List<String> categories = List.of();
+    private long refreshSeq;
+    private long selectAfterRefresh;
+
+    /** Everything the screen shows, loaded together on the background worker. */
+    private record Snapshot(List<Chore> shown, List<Chore> all, Map<Long, Integer> docCounts,
+                            List<String> categories) {
+    }
+
+    public DashboardView(AppContext ctx, User user, Runnable onLogout) {
+        this.chores = ctx.chores();
+        this.documents = ctx.documents();
+        this.hostServices = ctx.host();
+        this.user = user;
+        this.onLogout = onLogout;
 
         BorderPane layout = new BorderPane();
         layout.setLeft(sidebar());
@@ -108,11 +123,7 @@ public class DashboardView extends StackPane {
     // ================================================================== sidebar
 
     private VBox sidebar() {
-        Label name = new Label("LifeAdmin");
-        name.getStyleClass().add("brand-name");
-        HBox brand = new HBox(10, Icons.logo(24), name);
-        brand.setAlignment(Pos.CENTER_LEFT);
-        brand.setPadding(new Insets(2, 8, 14, 8));
+        HBox brand = SidebarParts.brand();
 
         search.setPromptText("Search chores");
         search.getStyleClass().add("search-box");
@@ -142,10 +153,9 @@ public class DashboardView extends StackPane {
 
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
-        Region divider = new Region();
-        divider.getStyleClass().add("nav-divider");
-        VBox.setMargin(divider, new Insets(0, 4, 6, 4));
-        box.getChildren().addAll(spacer, divider, darkModeRow());
+        box.getChildren().addAll(spacer, SidebarParts.divider(),
+                SidebarParts.accountRow(user, user.getEmail(), "Student · " + user.getRollNumber(), onLogout),
+                SidebarParts.darkModeRow());
         box.getStyleClass().add("sidebar");
         box.setPrefWidth(236);
         box.setMinWidth(236);
@@ -177,38 +187,6 @@ public class DashboardView extends StackPane {
         return b;
     }
 
-    private HBox darkModeRow() {
-        Region knob = new Region();
-        knob.getStyleClass().add("switch-knob");
-        StackPane track = new StackPane(knob);
-        track.getStyleClass().add("switch-track");
-        StackPane.setAlignment(knob, Pos.CENTER_LEFT);
-        StackPane.setMargin(knob, new Insets(0, 0, 0, 4));
-        if (Styles.isDark()) {
-            track.getStyleClass().add("on");
-            knob.setTranslateX(18);
-        }
-        Label label = new Label("Dark mode");
-        Region grow = new Region();
-        HBox.setHgrow(grow, Priority.ALWAYS);
-        HBox row = new HBox(10, Icons.of(Icons.MOON, 17), label, grow, track);
-        row.setAlignment(Pos.CENTER_LEFT);
-        row.setPadding(new Insets(6, 10, 4, 13));
-        row.setStyle("-fx-cursor: hand;");
-        row.setOnMouseClicked(e -> {
-            boolean on = !Styles.isDark();
-            Styles.setDark(on, getScene());
-            track.getStyleClass().remove("on");
-            if (on) {
-                track.getStyleClass().add("on");
-            }
-            TranslateTransition slide = new TranslateTransition(Duration.millis(140), knob);
-            slide.setToX(on ? 18 : 0);
-            slide.play();
-        });
-        return row;
-    }
-
     // ================================================================== main area
 
     private VBox content() {
@@ -217,10 +195,12 @@ public class DashboardView extends StackPane {
         VBox titles = new VBox(0, pageTitle, pageSubtitle);
 
         Button scan = new Button("Scan document", Icons.of(Icons.SCAN, 16));
+        scan.setId("scan-document-button");
         scan.setOnAction(e -> scanDocument(null));
         scan.setTooltip(new Tooltip("Read a date from a certificate, policy or bill. You can also drop a file anywhere."));
         Button add = new Button("New chore", Icons.of(Icons.PLUS, 16));
         add.getStyleClass().add("primary");
+        add.setId("new-chore-button");
         add.setOnAction(e -> addChore());
         Region grow = new Region();
         HBox.setHgrow(grow, Priority.ALWAYS);
@@ -479,6 +459,7 @@ public class DashboardView extends StackPane {
                 : new Button("Mark complete", Icons.of(Icons.CHECK, 15));
         main.getStyleClass().addAll(c.isCompleted() ? "wide" : "primary", "wide");
         main.setMaxWidth(Double.MAX_VALUE);
+        main.setId("mark-complete-button");
         main.setOnAction(e -> setStatus(c, c.isCompleted() ? ChoreStatus.PENDING : ChoreStatus.COMPLETED));
 
         HBox secondary = new HBox(6);
@@ -503,19 +484,23 @@ public class DashboardView extends StackPane {
 
         details.getChildren().addAll(main, secondary, divider, docsTitle);
 
-        List<Document> docs = documents.documentsFor(c);
-        if (!docs.isEmpty()) {
+        // The document list is filled in once it has loaded in the background.
+        VBox docsBox = new VBox();
+        DropZone attach = new DropZone(false, "Drop files to attach", "", p -> true, "",
+                file -> attachFile(c, file));
+        details.getChildren().addAll(docsBox, attach);
+        Background.run(() -> documents.documentsFor(c), (List<Document> docs) -> {
+            if (docs.isEmpty() || !c.equals(selected())) {
+                return; // nothing to show, or the user already picked another chore
+            }
             ListView<Document> list = new ListView<>();
             list.getItems().setAll(docs);
             list.getStyleClass().add("boxed-list");
             list.setFixedCellSize(50);
             list.setPrefHeight(Math.min(4, docs.size()) * 50 + 10);
             list.setCellFactory(lv -> new DocumentCell());
-            details.getChildren().add(list);
-        }
-        DropZone attach = new DropZone(false, "Drop files to attach", "", p -> true, "",
-                file -> attachFile(c, file));
-        details.getChildren().add(attach);
+            docsBox.getChildren().setAll(list);
+        }, e -> Alerts.error(window(), "Couldn't load the documents", e));
     }
 
     private HBox infoRow(String key, String value) {
@@ -643,15 +628,28 @@ public class DashboardView extends StackPane {
 
     // ================================================================== data
 
+    /** Reloads everything in the background, then updates the screen. */
     public void refresh() {
-        Chore keep = selected();
         ChoreFilter filter = currentFilter();
+        String query = search.getText();
+        long seq = ++refreshSeq;
+        Background.run(() -> new Snapshot(chores.list(filter, query), chores.list(ChoreFilter.ALL, null),
+                documents.documentCounts(), chores.categories()), snap -> {
+            if (seq == refreshSeq) { // ignore results overtaken by a newer refresh
+                apply(snap, filter);
+            }
+        }, e -> Alerts.error(window(), "Couldn't load your chores", e));
+    }
+
+    private void apply(Snapshot snap, ChoreFilter filter) {
+        Chore keep = selected();
         LocalDate today = chores.today();
-        docCounts = documents.documentCounts();
-        table.getItems().setAll(chores.list(filter, search.getText()));
+        docCounts = snap.docCounts();
+        categories = snap.categories();
+        table.getItems().setAll(snap.shown());
         table.refresh();
 
-        List<Chore> all = chores.list(ChoreFilter.ALL, null);
+        List<Chore> all = snap.all();
         for (ChoreFilter f : ChoreFilter.values()) {
             long n = all.stream().filter(c -> f.matches(c, today)).count();
             navCounts.get(f).setText(n == 0 ? "" : String.valueOf(n));
@@ -667,8 +665,15 @@ public class DashboardView extends StackPane {
         int shown = table.getItems().size();
         pageSubtitle.setText(TODAY.format(today) + "  ·  " + shown + (shown == 1 ? " chore" : " chores"));
 
-        if (keep != null && table.getItems().contains(keep)) {
-            table.getSelectionModel().select(keep);
+        Chore wanted = selectAfterRefresh > 0
+                ? table.getItems().stream().filter(c -> c.getId() == selectAfterRefresh).findFirst().orElse(null)
+                : null;
+        selectAfterRefresh = 0;
+        if (wanted == null && keep != null && table.getItems().contains(keep)) {
+            wanted = keep;
+        }
+        if (wanted != null) {
+            table.getSelectionModel().select(wanted);
             showDetails(selected());
         } else {
             table.getSelectionModel().clearSelection();
@@ -718,52 +723,54 @@ public class DashboardView extends StackPane {
 
     // ================================================================== actions
 
-    private void addChore() {
-        new ChoreDialog(window(), null, chores.categories(), chores.today()).showAndWait().ifPresent(r -> {
-            try {
-                Chore saved = chores.add(r.chore());
-                if (r.attachment() != null) {
-                    documents.attach(saved, r.attachment(), DocumentType.OTHER, null, null);
-                }
-                refresh();
-                table.getSelectionModel().select(saved);
-            } catch (RuntimeException ex) {
-                Alerts.error(window(), "Couldn't add the chore", ex);
+    /**
+     * Runs a change in the background, then refreshes the screen. Errors are
+     * shown in a message box. {@code after} (optional) gets the result first.
+     */
+    private <T> void work(String errorTitle, Callable<T> task, Consumer<T> after) {
+        Background.run(task, result -> {
+            // Start reloading first, so the list is already up to date behind any message box.
+            refresh();
+            if (after != null) {
+                after.accept(result);
             }
+        }, e -> {
+            Alerts.error(window(), errorTitle, e);
+            refresh();
         });
+    }
+
+    private void addChore() {
+        new ChoreDialog(window(), null, categories, chores.today()).showAndWait().ifPresent(r ->
+                work("Couldn't add the chore", () -> {
+                    Chore saved = chores.add(r.chore());
+                    if (r.attachment() != null) {
+                        documents.attach(saved, r.attachment(), DocumentType.OTHER, null, null);
+                    }
+                    return saved;
+                }, saved -> selectAfterRefresh = saved.getId()));
     }
 
     private void editChore(Chore c) {
         if (c == null) {
             return;
         }
-        new ChoreDialog(window(), c, chores.categories(), chores.today()).showAndWait().ifPresent(r -> {
-            try {
-                ChoreStatus wanted = r.chore().getStatus();
-                // Save field changes first, then apply the status change so that
-                // completing a repeating chore schedules its next occurrence.
-                r.chore().setStatus(r.previousStatus());
-                chores.update(r.chore());
-                if (wanted != r.previousStatus()) {
-                    announceNext(chores.changeStatus(r.chore(), wanted));
-                }
-            } catch (RuntimeException ex) {
-                Alerts.error(window(), "Couldn't save the chore", ex);
-            }
-            refresh();
-        });
+        new ChoreDialog(window(), c, categories, chores.today()).showAndWait().ifPresent(r ->
+                work("Couldn't save the chore", () -> {
+                    ChoreStatus wanted = r.chore().getStatus();
+                    // Save field changes first, then apply the status change so that
+                    // completing a repeating chore schedules its next occurrence.
+                    r.chore().setStatus(r.previousStatus());
+                    chores.update(r.chore());
+                    return wanted != r.previousStatus() ? chores.changeStatus(r.chore(), wanted) : Optional.<Chore>empty();
+                }, this::announceNext));
     }
 
     private void setStatus(Chore c, ChoreStatus status) {
         if (c == null) {
             return;
         }
-        try {
-            announceNext(chores.changeStatus(c, status));
-        } catch (RuntimeException ex) {
-            Alerts.error(window(), "Couldn't update the chore", ex);
-        }
-        refresh();
+        work("Couldn't update the chore", () -> chores.changeStatus(c, status), this::announceNext);
     }
 
     private void announceNext(Optional<Chore> next) {
@@ -778,32 +785,26 @@ public class DashboardView extends StackPane {
         }
         if (Alerts.confirm(window(), "Delete this chore?",
                 "\"" + c.getTitle() + "\" and its attached documents will be deleted. This can't be undone.")) {
-            try {
+            work("Couldn't delete the chore", () -> {
                 documents.deleteChoreWithDocuments(c);
-            } catch (RuntimeException ex) {
-                Alerts.error(window(), "Couldn't delete the chore", ex);
-            }
-            refresh();
+                return null;
+            }, null);
         }
     }
 
     private void scanDocument(Path file) {
-        new ScanDocumentDialog(window(), documents, file).showAndWait().ifPresent(created -> {
-            refresh();
-            table.getSelectionModel().select(created);
-            Alerts.info(window(), "Chore created",
-                    "\"" + created.getTitle() + "\" is due on " + SHORT_DATE.format(created.getDueDate())
-                    + ". The document is saved with it.");
-        });
+        new ScanDocumentDialog(window(), documents, file).showAndWait().ifPresent(req ->
+                work("Couldn't create the chore", () -> documents.createChoreFromDocument(req.file(), req.type(),
+                        req.title(), req.documentDate(), req.recurrence(), req.ocrText()), created -> {
+                    selectAfterRefresh = created.getId();
+                    Alerts.info(window(), "Chore created",
+                            "\"" + created.getTitle() + "\" is due on " + SHORT_DATE.format(created.getDueDate())
+                            + ". The document is saved with it.");
+                }));
     }
 
     private void attachFile(Chore c, Path file) {
-        try {
-            documents.attach(c, file, DocumentType.OTHER, null, null);
-        } catch (RuntimeException ex) {
-            Alerts.error(window(), "Couldn't attach the file", ex);
-        }
-        refresh();
+        work("Couldn't attach the file", () -> documents.attach(c, file, DocumentType.OTHER, null, null), null);
     }
 
     private void openDocument(Document d) {
@@ -816,8 +817,10 @@ public class DashboardView extends StackPane {
 
     private void removeDocument(Document d) {
         if (Alerts.confirm(window(), "Remove this document?", "\"" + d.getOriginalName() + "\" will be removed from LifeAdmin.")) {
-            documents.remove(d);
-            refresh();
+            work("Couldn't remove the document", () -> {
+                documents.remove(d);
+                return null;
+            }, null);
         }
     }
 

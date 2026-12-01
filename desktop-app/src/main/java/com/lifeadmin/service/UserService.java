@@ -21,9 +21,8 @@ public class UserService {
     private static final Pattern EMAIL = Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
     private static final Pattern ROLL_NUMBER = Pattern.compile("^[A-Za-z0-9]{5,15}$");
 
-    /** Placeholder student used until the login screen exists (Phase 3 removes it). */
-    static final String LOCAL_STUDENT_EMAIL_PREFIX = "local.student@";
-    static final String LOCAL_STUDENT_ROLL = "LOCAL00000";
+    /** Placeholder student created by the Phase 1 build; replaced by the first real sign-up. */
+    public static final String LOCAL_STUDENT_EMAIL_PREFIX = "local.student@";
 
     private final UserDao users;
     private final ChoreDao chores;
@@ -107,7 +106,30 @@ public class UserService {
         }
         User created = createStudent(proof.email(), proof.rollNumber(), password, true);
         proof.markUsed();
+        adoptLocalPlaceholder(created);
         return created;
+    }
+
+    /**
+     * The Phase 1 build signed in as a "local student" placeholder. The first
+     * real student to sign up on this PC takes over its chores, and the
+     * placeholder account is removed.
+     */
+    private void adoptLocalPlaceholder(User newStudent) {
+        users.findByEmail(LOCAL_STUDENT_EMAIL_PREFIX + config.collegeDomain()).ifPresent(placeholder -> {
+            chores.transferAll(placeholder.getId(), newStudent.getId());
+            users.delete(placeholder.getId());
+        });
+    }
+
+    /**
+     * Logs in. Wrong email and wrong password give the same message, so
+     * nobody can find out which emails have accounts.
+     */
+    public User login(String email, char[] password) {
+        return authenticate(email, password)
+                .filter(User::isVerified)
+                .orElseThrow(() -> new ValidationException("Wrong email or password."));
     }
 
     /** The user with this email and password, or empty. Takes about the same time either way. */
@@ -118,25 +140,6 @@ public class UserService {
             return Optional.empty();
         }
         return PasswordHasher.verify(password, found.get().getPasswordHash()) ? found : Optional.empty();
-    }
-
-    /**
-     * TEMPORARY until the Phase 3 login screen: the local placeholder student
-     * the app signs in as. It cannot be logged into with a password.
-     */
-    public User localPlaceholderStudent() {
-        String email = LOCAL_STUDENT_EMAIL_PREFIX + config.collegeDomain();
-        return users.findByEmail(email).orElseGet(() -> {
-            boolean firstStudent = users.countByRole(Role.STUDENT) == 0;
-            User u = new User(email, LOCAL_STUDENT_ROLL, "Local student", PasswordHasher.unusableHash(),
-                    Role.STUDENT, false);
-            u.setCreatedAt(LocalDateTime.now(clock));
-            users.insert(u);
-            if (firstStudent) {
-                chores.claimUnowned(u.getId());
-            }
-            return u;
-        });
     }
 
     // ------------------------------------------------------------ validation

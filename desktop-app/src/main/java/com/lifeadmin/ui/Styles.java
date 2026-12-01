@@ -424,6 +424,58 @@ public final class Styles {
             .switch-track.on { -fx-background-color: -accent; -fx-border-color: -accent; }
             .switch-track.on .switch-knob { -fx-background-color: -on-accent; }
 
+            /* ================= login and sign-up ================= */
+            .auth-brand { -fx-background-color: -bg; -fx-padding: 40 32 40 36; -fx-spacing: 18; }
+            .auth-brand-title { -fx-font-size: 22px; -fx-font-weight: 600; }
+            .auth-brand-text { -fx-text-fill: -text-2; -fx-font-size: 14px; }
+            .auth-feature { -fx-text-fill: -text-2; }
+            .auth-feature .icon { -fx-stroke: -accent; }
+            .auth-panel {
+                -fx-background-color: -surface;
+                -fx-background-radius: 8 0 0 0;
+                -fx-border-color: -border;
+                -fx-border-width: 1 0 0 1;
+                -fx-border-radius: 8 0 0 0;
+            }
+            .auth-form { -fx-spacing: 4; -fx-max-width: 340; -fx-pref-width: 340; }
+            .auth-title { -fx-font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; -fx-font-size: 26px; -fx-font-weight: 600; }
+            .step-label { -fx-text-fill: -text-2; -fx-font-size: 12px; }
+            .progress-seg { -fx-background-color: -border; -fx-background-radius: 2; -fx-min-height: 4; -fx-max-height: 4; }
+            .progress-seg.on { -fx-background-color: -accent; }
+            .note { -fx-background-radius: 5; -fx-padding: 7 10 7 10; -fx-graphic-text-gap: 7; -fx-wrap-text: true; }
+            .note.error { -fx-background-color: -red-soft; -fx-text-fill: -red; }
+            .note.error .icon { -fx-stroke: -red; }
+            .note.success { -fx-background-color: -green-soft; -fx-text-fill: -green; }
+            .note.success .icon { -fx-stroke: -green; }
+            .note.dev { -fx-background-color: -orange-soft; -fx-text-fill: -orange; }
+            .note.dev .icon { -fx-stroke: -orange; }
+            .code-box {
+                -fx-font-size: 20px; -fx-alignment: center; -fx-padding: 6 0 6 0;
+                -fx-pref-width: 46; -fx-min-width: 46; -fx-max-width: 46;
+            }
+            .hyperlink { -fx-text-fill: -accent-text; -fx-border-color: transparent; -fx-padding: 0; -fx-underline: false; }
+            .hyperlink:hover { -fx-underline: true; }
+            .hyperlink:visited { -fx-text-fill: -accent-text; }
+            .hyperlink:disabled { -fx-text-fill: -text-3; -fx-opacity: 1; }
+            .rule { -fx-text-fill: -text-3; -fx-font-size: 12px; -fx-graphic-text-gap: 6; }
+            .rule .icon { -fx-stroke: -text-3; }
+            .rule.ok { -fx-text-fill: -green; }
+            .rule.ok .icon { -fx-stroke: -green; }
+            .eye-button { -fx-background-color: transparent; -fx-padding: 4 8 4 8; -fx-cursor: hand; }
+            .eye-button:hover { -fx-background-color: -fill; }
+            .button .progress-indicator { -fx-progress-color: -text; }
+            .button.primary .progress-indicator { -fx-progress-color: -on-accent; }
+
+            /* account area at the bottom of the sidebar */
+            .avatar {
+                -fx-background-color: -accent-soft; -fx-background-radius: 999; -fx-text-fill: -accent-text;
+                -fx-font-weight: 600; -fx-font-size: 12px; -fx-alignment: center;
+                -fx-min-width: 32; -fx-min-height: 32; -fx-max-width: 32; -fx-max-height: 32;
+            }
+            .account-name { -fx-font-size: 12.5px; -fx-font-weight: 600; }
+            .account-sub { -fx-font-size: 11.5px; -fx-text-fill: -text-2; }
+            .placeholder-card { -fx-padding: 36; -fx-spacing: 10; }
+
             .tooltip { -fx-background-color: -card; -fx-text-fill: -text; -fx-background-radius: 5; -fx-font-size: 12px; -fx-padding: 5 8 5 8;
                        -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0, 0, 2); }
             """;
@@ -460,7 +512,8 @@ public final class Styles {
         applyTheme(scene.getRoot());
     }
 
-    private static void applyTheme(Parent root) {
+    /** Applies the current light/dark mode to a new screen's root. */
+    public static void applyTheme(Parent root) {
         root.getStyleClass().remove("dark");
         if (dark) {
             root.getStyleClass().add("dark");

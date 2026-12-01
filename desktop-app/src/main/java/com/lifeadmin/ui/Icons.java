@@ -38,7 +38,16 @@ public final class Icons {
     public static final String FILE = "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M9 13h6 M9 17h4";
     public static final String UPLOAD = "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M12 18v-6 M9.5 14.5L12 12l2.5 2.5";
     public static final String OPEN = "M14 4h6v6 M20 4l-9 9 M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5";
-    public static final String INBOX = "M4 13l3-8h10l3 8 M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5 M4 13h4.5l1 2h5l1-2H20";
+    public static final String LOGOUT = "M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3 M10 8l-4 4 4 4 M6 12h10";
+    public static final String EYE = "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z";
+    public static final String EYE_OFF = "M3 3l18 18 M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2 "
+            + "M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6 M9.9 9.9a3 3 0 0 0 4.2 4.2";
+    public static final String QR = "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h2v2h-2z M18 18h2v2h-2z M14 18h2 M18 14h2";
+    public static final String SHIELD = "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4";
+    public static final String FLASK = "M9 3h6 M10 3v6L5 18a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3 M7.5 14h9";
+    public static final String MAIL = "M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z M3 7l9 6 9-6";
+    public static final String HISTORY = "M3 12a9 9 0 1 0 3-6.7 M3 4v5h5 M12 8v4l3 2";
+    public static final String INBOX ="M4 13l3-8h10l3 8 M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5 M4 13h4.5l1 2h5l1-2H20";
 
     private Icons() {
     }

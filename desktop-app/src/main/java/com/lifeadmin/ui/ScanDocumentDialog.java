@@ -46,7 +46,12 @@ import java.time.LocalDate;
  * let OCR fill in the chore. Every field stays editable, so a misread date can
  * be corrected, and the date can be typed by hand if OCR is unavailable.
  */
-public class ScanDocumentDialog extends Dialog<Chore> {
+public class ScanDocumentDialog extends Dialog<ScanDocumentDialog.Request> {
+
+    /** What the user confirmed: the chore to create from the document. */
+    public record Request(Path file, DocumentType type, String title, LocalDate documentDate,
+                          Recurrence recurrence, String ocrText) {
+    }
 
     private static final double PREVIEW_WIDTH = 520;
 
@@ -109,13 +114,9 @@ public class ScanDocumentDialog extends Dialog<Chore> {
             if (button != create) {
                 return null;
             }
-            try {
-                return documents.createChoreFromDocument(file, typeBox.getValue(), title.getText().trim(),
-                        documentDate.getValue(), recurrence.getValue(), ocrText.getText());
-            } catch (RuntimeException ex) {
-                Alerts.error(window(), "Couldn't create the chore", ex);
-                return null;
-            }
+            // The caller creates the chore in the background (no database work on the JavaFX thread).
+            return new Request(file, typeBox.getValue(), title.getText().trim(),
+                    documentDate.getValue(), recurrence.getValue(), ocrText.getText());
         });
 
         if (initialFile != null) {

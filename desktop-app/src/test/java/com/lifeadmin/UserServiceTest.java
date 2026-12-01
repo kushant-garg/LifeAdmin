@@ -133,12 +133,24 @@ class UserServiceTest {
     }
 
     @Test
-    void placeholderStudentIsReused() {
-        choreDao.insert(new Chore("x", LocalDate.now()), service.localPlaceholderStudent().getId());
-        User a = service.localPlaceholderStudent();
-        User b = service.localPlaceholderStudent();
-        assertEquals(a.getId(), b.getId());
-        assertEquals(1, choreDao.findAll(a.getId()).size());
+    void loginGivesTheSameMessageForWrongEmailAndWrongPassword() {
+        service.seedAuthorities();
+        service.createStudent("asha@thapar.edu", "102203001", "secret123".toCharArray(), true);
+
+        assertEquals(Role.STUDENT, service.login("Asha@thapar.edu", "secret123".toCharArray()).getRole());
+        assertEquals(Role.AUTHORITY, service.login("guard@thapar.edu", "Gate-pass-123".toCharArray()).getRole());
+        ValidationException wrongPw = assertThrows(ValidationException.class,
+                () -> service.login("asha@thapar.edu", "nope12345".toCharArray()));
+        ValidationException noUser = assertThrows(ValidationException.class,
+                () -> service.login("ghost@thapar.edu", "secret123".toCharArray()));
+        assertEquals("Wrong email or password.", wrongPw.getMessage());
+        assertEquals(wrongPw.getMessage(), noUser.getMessage());
+    }
+
+    @Test
+    void unverifiedAccountsCannotLogIn() {
+        service.createStudent("asha@thapar.edu", "102203001", "secret123".toCharArray(), false);
+        assertThrows(ValidationException.class, () -> service.login("asha@thapar.edu", "secret123".toCharArray()));
     }
 
     @Test

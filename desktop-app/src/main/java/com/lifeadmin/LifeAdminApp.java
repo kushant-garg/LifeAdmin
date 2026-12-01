@@ -3,32 +3,34 @@ package com.lifeadmin;
 import com.lifeadmin.dao.ChoreDao;
 import com.lifeadmin.dao.Database;
 import com.lifeadmin.dao.DocumentDao;
+import com.lifeadmin.dao.OtpDao;
 import com.lifeadmin.dao.UserDao;
-import com.lifeadmin.service.Session;
-import com.lifeadmin.service.UserService;
-import com.lifeadmin.util.Config;
-import com.lifeadmin.model.Chore;
+import com.lifeadmin.mail.MailSender;
+import com.lifeadmin.mail.MailSenders;
 import com.lifeadmin.ocr.TesseractOcrEngine;
 import com.lifeadmin.service.AppPaths;
 import com.lifeadmin.service.ChoreService;
 import com.lifeadmin.service.DocumentService;
+import com.lifeadmin.service.OtpService;
+import com.lifeadmin.service.Session;
+import com.lifeadmin.service.UserService;
 import com.lifeadmin.ui.Alerts;
-import com.lifeadmin.ui.DashboardView;
+import com.lifeadmin.ui.AppContext;
+import com.lifeadmin.ui.AppNavigator;
 import com.lifeadmin.ui.Icons;
 import com.lifeadmin.ui.Styles;
+import com.lifeadmin.util.Background;
+import com.lifeadmin.util.Config;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.scene.Scene;
+import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 
 import java.time.Clock;
-import java.util.List;
-import java.util.stream.Collectors;
 
-/** Wires the layers together and opens the main window. */
+/** Wires the layers together and opens the window on the login screen. */
 public class LifeAdminApp extends Application {
-
-    private static final int REMINDER_DAYS = 3;
 
     private Database database;
 
@@ -40,51 +42,37 @@ public class LifeAdminApp extends Application {
             database = Database.open(config.dbUrl(), config.dbUser(), config.dbPassword());
             Clock clock = Clock.systemDefaultZone();
 
+            // Data access and business logic
             ChoreDao choreDao = new ChoreDao(database);
-            UserService userService = new UserService(new UserDao(database), choreDao, config, clock);
-            userService.seedAuthorities();
-
+            UserService users = new UserService(new UserDao(database), choreDao, config, clock);
+            MailSender mail = MailSenders.fromConfig(config);
+            OtpService otp = new OtpService(new OtpDao(database), users, mail, OtpService.Settings.from(config),
+                    clock, Background.MAIL);
             Session session = new Session();
-            // TEMPORARY (Phase 1): sign in as a local placeholder student until the
-            // login screen arrives in Phase 3.
-            session.login(userService.localPlaceholderStudent());
-
-            ChoreService choreService = new ChoreService(choreDao, session, clock);
-            DocumentService documentService = new DocumentService(new DocumentDao(database), choreService, session,
+            ChoreService chores = new ChoreService(choreDao, session, clock);
+            DocumentService documents = new DocumentService(new DocumentDao(database), chores, session,
                     new TesseractOcrEngine(paths.tessdata()), paths.documents());
+            AppContext ctx = new AppContext(config, session, users, otp, mail, chores, documents, getHostServices());
 
-            DashboardView dashboard = new DashboardView(choreService, documentService, getHostServices());
-            Scene scene = new Scene(dashboard, 1280, 780);
+            // Create the authority accounts from config.properties (hashing is slow, so in the background).
+            // Log-ins also run on the same worker, so they always happen after this.
+            Background.run(users::seedAuthorities, created -> { },
+                    e -> Alerts.error(stage, "Couldn't create the authority accounts", e));
+
+            Scene scene = new Scene(new StackPane(), 1280, 780);
             Styles.apply(scene);
             stage.setTitle("LifeAdmin");
             stage.getIcons().addAll(Icons.appIcon(32), Icons.appIcon(64), Icons.appIcon(256));
             stage.setScene(scene);
             stage.setMinWidth(1080);
-            stage.setMinHeight(620);
-            stage.show();
+            stage.setMinHeight(640);
 
-            Platform.runLater(() -> showReminders(stage, choreService));
+            new AppNavigator(stage, scene, ctx).showLogin(null);
+            stage.show();
         } catch (Exception e) {
             Alerts.error(null, "LifeAdmin could not start", e);
             Platform.exit();
         }
-    }
-
-    /** On start-up, list anything overdue or due in the next few days. */
-    private void showReminders(Stage stage, ChoreService choreService) {
-        List<Chore> urgent = choreService.needingAttention(REMINDER_DAYS);
-        if (urgent.isEmpty()) {
-            return;
-        }
-        var today = choreService.today();
-        String lines = urgent.stream()
-                .map(c -> {
-                    long d = c.daysUntilDue(today);
-                    String when = d < 0 ? "OVERDUE by " + (-d) + " day(s)" : d == 0 ? "due TODAY" : "due in " + d + " day(s)";
-                    return "- " + c.getTitle() + "  (" + when + ")";
-                })
-                .collect(Collectors.joining("\n"));
-        Alerts.warn(stage, "Reminder: " + urgent.size() + " chore(s) need attention", lines);
     }
 
     @Override

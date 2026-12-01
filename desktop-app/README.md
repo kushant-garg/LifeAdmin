@@ -48,20 +48,24 @@ Students verify their college email with a 6-digit code before choosing a passwo
 - **STUDENT**: manages their own chores and documents. Every chore and document query is filtered by the
   logged-in student's id in the DAO layer, and the services check the role, so no student can see another's data.
 - **AUTHORITY** (guards, wardens, staff): seeded from `config.properties`; cannot see chores or documents.
-- Until the login screen (Phase 3), the app signs in as a temporary local student. Chores made before accounts
-  existed are given to the first student account on the PC.
+- The app opens on a **login screen** used by both roles. Students go to the dashboard; authorities go to the
+  scan screen. **Log out** is at the bottom of the sidebar.
+- **Sign up** (students only): college email + roll number -> 6-digit email code -> password. In dev mode the
+  code is shown on screen.
+- Chores made before accounts existed go to the first student who signs up on the PC.
+- Database and email work runs on a background thread (`util/Background`), so the window never freezes.
 
 ## Layers (proposal section 7)
 
 | Layer | Package | Classes |
 |---|---|---|
-| Presentation (JavaFX) | `com.lifeadmin.ui` | `DashboardView`, `ChoreDialog`, `ScanDocumentDialog`, `DropZone`, `Styles`, `Icons`, `Alerts` |
+| Presentation (JavaFX) | `com.lifeadmin.ui` | `AppNavigator`, `LoginView`, `SignupView`, `CodeInput`, `DashboardView`, `AuthorityHomeView`, `ChoreDialog`, `ScanDocumentDialog`, `DropZone`, `SidebarParts`, `AuthLayout`, `Styles`, `Icons`, `Alerts` |
 | Business logic | `com.lifeadmin.service` | `ChoreService`, `DocumentService`, `UserService`, `OtpService`, `Session`, `DateExtractor`, `ChoreFilter` |
 | Email | `com.lifeadmin.mail` | `MailSender`, `SmtpMailSender`, `DevMailSender`, `MailSenders` |
 | OCR (Tess4J) | `com.lifeadmin.ocr` | `TesseractOcrEngine`, `DocumentImages` |
 | Data access (JDBC) | `com.lifeadmin.dao` | `Database`, `ChoreDao`, `DocumentDao`, `UserDao`, `OtpDao` |
 | Model | `com.lifeadmin.model` | `Chore`, `Document`, `User`, `Role`, `OtpCode`, `ChoreStatus`, `Recurrence`, `DocumentType` |
-| Utilities | `com.lifeadmin.util` | `Config`, `PasswordHasher` |
+| Utilities | `com.lifeadmin.util` | `Config`, `PasswordHasher`, `Background` |
 
 Entry point: `com.lifeadmin.Launcher`.
 
