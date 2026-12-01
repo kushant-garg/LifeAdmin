@@ -1,8 +1,8 @@
 package com.lifeadmin.ui;
 
 import com.lifeadmin.model.User;
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.ToggleButton;
@@ -11,65 +11,78 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
-import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
 /**
- * What guards, wardens and staff see after logging in. Only scanning and
- * scan history: no chores, no documents. (Scanning itself arrives in Phase 6.)
+ * What guards, wardens and staff see after logging in: scanning and scan
+ * history only. No chores, no documents.
  */
 public class AuthorityHomeView extends BorderPane {
 
-    public AuthorityHomeView(User user, Runnable onLogout) {
+    private final AppContext ctx;
+    private final User user;
+    private final String who;
+    private AuthorityScanView scanView;
+
+    public AuthorityHomeView(AppContext ctx, User user, Runnable onLogout) {
+        this.ctx = ctx;
+        this.user = user;
+        this.who = user.getName() == null ? "Authority" : user.getName();
+
         ToggleGroup nav = new ToggleGroup();
         ToggleButton scan = navItem("Scan student ID", Icons.SCAN, nav);
         ToggleButton history = navItem("Scan history", Icons.HISTORY, nav);
-        scan.setSelected(true);
+        scan.setId("nav-scan");
+        history.setId("nav-history");
         nav.selectedToggleProperty().addListener((o, old, now) -> {
             if (now == null) {
                 old.setSelected(true);
+            } else if (now == scan) {
+                showScan();
+            } else {
+                showHistory();
             }
         });
 
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
-        String who = user.getName() == null ? "Authority" : user.getName();
         VBox sidebar = new VBox(2, SidebarParts.brand(), scan, history, spacer,
-                SidebarParts.divider(), SidebarParts.accountRow(user, who, "Authority", onLogout),
+                SidebarParts.divider(), SidebarParts.accountRow(user, who, "Authority", () -> {
+                    dispose();
+                    onLogout.run();
+                }),
                 SidebarParts.darkModeRow());
         sidebar.getStyleClass().add("sidebar");
         sidebar.setPrefWidth(236);
         sidebar.setMinWidth(236);
-
-        Label title = new Label("Scan student ID");
-        title.getStyleClass().add("page-title");
-        title.setId("authority-title");
-        Label subtitle = new Label("Logged in as " + who);
-        subtitle.getStyleClass().add("page-subtitle");
-
-        StackPane tile = new StackPane(Icons.of(Icons.QR, 28));
-        tile.getStyleClass().addAll("tile", "tile-blue");
-        tile.setMinSize(56, 56);
-        tile.setMaxSize(56, 56);
-        Label cardTitle = new Label("Scanning is coming soon");
-        cardTitle.getStyleClass().add("empty-title");
-        Label cardText = new Label("Your authority account works. Scanning a student's QR code with the "
-                + "webcam, an image or a typed code arrives in Phase 6.");
-        cardText.getStyleClass().add("muted");
-        cardText.setWrapText(true);
-        cardText.setMaxWidth(420);
-        cardText.setStyle("-fx-text-alignment: center;");
-        VBox card = new VBox(tile, cardTitle, cardText);
-        card.getStyleClass().addAll("card", "placeholder-card");
-        card.setAlignment(Pos.CENTER);
-        card.setMaxWidth(560);
-
-        VBox content = new VBox(new VBox(title, subtitle), card);
-        content.getStyleClass().add("content-area");
-        VBox.setMargin(card, new Insets(10, 0, 0, 0));
-
         setLeft(sidebar);
-        setCenter(content);
+        scan.setSelected(true);
+    }
+
+    private void showScan() {
+        if (scanView == null) {
+            scanView = new AuthorityScanView(ctx, who);
+        }
+        setCenter(scanView);
+    }
+
+    private void showHistory() {
+        if (scanView != null) {
+            scanView.dispose(); // camera off while looking at history
+        }
+        setCenter(historyView());
+    }
+
+    /** The scan history page (Phase 7). */
+    protected Node historyView() {
+        return new ScanHistoryView(ctx, user);
+    }
+
+    /** Turns the camera off. */
+    public void dispose() {
+        if (scanView != null) {
+            scanView.dispose();
+        }
     }
 
     private static ToggleButton navItem(String text, String icon, ToggleGroup group) {

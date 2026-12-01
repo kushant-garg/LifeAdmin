@@ -63,6 +63,10 @@ Students verify their college email with a 6-digit code before choosing a passwo
 - **My campus QR**: locked until the ID card is uploaded. The QR holds only a random 256-bit token (no personal
   data), works for 2 minutes (`qr.token.seconds`), refreshes itself, and making a new one cancels the old one.
   Only the token's SHA-256 hash is stored.
+- **Scan student ID** (authorities only): webcam scanning (webcam-capture + ZXing), **Load QR image**, or type
+  the code (USB barcode scanners work in that box). A big green **VALID** shows the student's photo, name, roll
+  number, hostel, mess card status and uploaded ID card; expired, replaced, unknown or foreign codes show a red
+  **INVALID/EXPIRED** and reveal nothing about anyone. Students can't scan (checked in the service layer).
 
 ## Layers (proposal section 7)
 

@@ -488,6 +488,22 @@ public final class Styles {
             .account-sub { -fx-font-size: 11.5px; -fx-text-fill: -text-2; }
             .placeholder-card { -fx-padding: 36; -fx-spacing: 10; }
 
+            /* authority scan screen */
+            .camera-box { -fx-background-color: #1e1e1e; -fx-background-radius: 8; }
+            .camera-box .label { -fx-text-fill: #c8c8c8; }
+            .camera-box .icon { -fx-stroke: #8a8a8a; }
+            .result-banner { -fx-background-radius: 8; -fx-padding: 16 18 16 18; -fx-spacing: 14; }
+            .result-banner .result-title { -fx-font-size: 26px; -fx-font-weight: 700; }
+            .result-banner.valid { -fx-background-color: -green-soft; }
+            .result-banner.valid .result-title, .result-banner.valid .label { -fx-text-fill: -green; }
+            .result-banner.valid .icon { -fx-stroke: -green; -fx-stroke-width: 2.4; }
+            .result-banner.invalid { -fx-background-color: -red-soft; }
+            .result-banner.invalid .result-title, .result-banner.invalid .label { -fx-text-fill: -red; }
+            .result-banner.invalid .icon { -fx-stroke: -red; -fx-stroke-width: 2.4; }
+            .student-name { -fx-font-size: 20px; -fx-font-weight: 600; }
+            .big-photo { -fx-background-color: -accent-soft; -fx-background-radius: 999; }
+            .big-photo .icon { -fx-stroke: -accent-text; -fx-stroke-width: 1.4; }
+
             .tooltip { -fx-background-color: -card; -fx-text-fill: -text; -fx-background-radius: 5; -fx-font-size: 12px; -fx-padding: 5 8 5 8;
                        -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0, 0, 2); }
             """;

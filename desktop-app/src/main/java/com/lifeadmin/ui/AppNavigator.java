@@ -46,7 +46,7 @@ public class AppNavigator {
         disposeSignup();
         ctx.session().login(user);
         if (user.isAuthority()) {
-            setRoot(new AuthorityHomeView(user, this::logout));
+            setRoot(new AuthorityHomeView(ctx, user, this::logout));
         } else {
             setRoot(new DashboardView(ctx, user, this::logout));
             showReminders();

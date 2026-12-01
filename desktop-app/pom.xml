@@ -69,6 +69,13 @@
             <version>3.5.4</version>
         </dependency>
 
+        <!-- Webcam access for the guard's scan screen -->
+        <dependency>
+            <groupId>com.github.sarxos</groupId>
+            <artifactId>webcam-capture</artifactId>
+            <version>0.3.12</version>
+        </dependency>
+
         <!-- Tests -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
