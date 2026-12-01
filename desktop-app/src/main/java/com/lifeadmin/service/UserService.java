@@ -78,6 +78,38 @@ public class UserService {
         return u;
     }
 
+    /**
+     * Checks sign-up input before a code is emailed: college email, roll
+     * number format, and that neither is already registered.
+     */
+    public OtpService.SignupDetails checkCanSignUp(String email, String rollNumber) {
+        String cleanEmail = checkCollegeEmail(email);
+        String cleanRoll = checkRollNumber(rollNumber);
+        if (users.findByEmail(cleanEmail).isPresent()) {
+            throw new ValidationException("An account with this email already exists. Log in instead.");
+        }
+        if (users.findByRollNumber(cleanRoll).isPresent()) {
+            throw new ValidationException("An account with this roll number already exists.");
+        }
+        return new OtpService.SignupDetails(cleanEmail, cleanRoll);
+    }
+
+    /**
+     * Last sign-up step: after the email code was verified, create the
+     * (verified) student account with the chosen password.
+     */
+    public User completeSignup(VerifiedSignup proof, char[] password) {
+        if (proof == null || proof.isUsed()) {
+            throw new ValidationException("Please verify your email first.");
+        }
+        if (LocalDateTime.now(clock).isAfter(proof.validUntil())) {
+            throw new ValidationException("Too much time has passed since you verified your email. Please sign up again.");
+        }
+        User created = createStudent(proof.email(), proof.rollNumber(), password, true);
+        proof.markUsed();
+        return created;
+    }
+
     /** The user with this email and password, or empty. Takes about the same time either way. */
     public Optional<User> authenticate(String email, char[] password) {
         Optional<User> found = users.findByEmail(email == null ? "" : email.trim());

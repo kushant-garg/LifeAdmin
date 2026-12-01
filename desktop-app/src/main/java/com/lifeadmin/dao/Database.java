@@ -53,6 +53,16 @@ public class Database implements AutoCloseable {
             uploaded_at    TEXT    NOT NULL
         )
         """,
+        """
+        CREATE TABLE IF NOT EXISTS otp_codes (
+            email        TEXT    PRIMARY KEY COLLATE NOCASE,
+            roll_number  TEXT    NOT NULL,
+            code_hash    TEXT    NOT NULL,
+            expires_at   TEXT    NOT NULL,
+            attempts     INTEGER NOT NULL DEFAULT 0,
+            last_sent_at TEXT    NOT NULL
+        )
+        """,
         "CREATE INDEX IF NOT EXISTS idx_chores_due ON chores(due_date)",
         "CREATE INDEX IF NOT EXISTS idx_documents_chore ON documents(chore_id)"
     };

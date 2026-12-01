@@ -31,6 +31,18 @@ Private settings live in `config.properties`, which is **git-ignored** so passwo
 
 Without a `config.properties` the app still runs, with defaults and no authority accounts.
 
+### Email sign-up codes (Gmail SMTP)
+
+Students verify their college email with a 6-digit code before choosing a password.
+
+- **Dev mode (default)**: `mail.mode=dev`. No email is sent; the code is shown in the app. Use this for testing.
+- **Real email**: turn on 2-Step Verification on the sending Gmail account, create an **app password** at
+  https://myaccount.google.com/apppasswords, then set in `config.properties`:
+  `mail.mode=smtp`, `mail.smtp.username=<gmail address>`, `mail.smtp.app.password=<16 characters>`.
+  The app connects to `smtp.gmail.com:587` with STARTTLS.
+- Code rules: only a SHA-256 hash is stored; it expires after 5 minutes, allows 5 tries, is deleted after use,
+  and a new code can be requested after 60 seconds. Emails are sent on a background thread.
+
 ## Accounts and roles
 
 - **STUDENT**: manages their own chores and documents. Every chore and document query is filtered by the
@@ -44,10 +56,11 @@ Without a `config.properties` the app still runs, with defaults and no authority
 | Layer | Package | Classes |
 |---|---|---|
 | Presentation (JavaFX) | `com.lifeadmin.ui` | `DashboardView`, `ChoreDialog`, `ScanDocumentDialog`, `DropZone`, `Styles`, `Icons`, `Alerts` |
-| Business logic | `com.lifeadmin.service` | `ChoreService`, `DocumentService`, `UserService`, `Session`, `DateExtractor`, `ChoreFilter` |
+| Business logic | `com.lifeadmin.service` | `ChoreService`, `DocumentService`, `UserService`, `OtpService`, `Session`, `DateExtractor`, `ChoreFilter` |
+| Email | `com.lifeadmin.mail` | `MailSender`, `SmtpMailSender`, `DevMailSender`, `MailSenders` |
 | OCR (Tess4J) | `com.lifeadmin.ocr` | `TesseractOcrEngine`, `DocumentImages` |
-| Data access (JDBC) | `com.lifeadmin.dao` | `Database`, `ChoreDao`, `DocumentDao`, `UserDao` |
-| Model | `com.lifeadmin.model` | `Chore`, `Document`, `User`, `Role`, `ChoreStatus`, `Recurrence`, `DocumentType` |
+| Data access (JDBC) | `com.lifeadmin.dao` | `Database`, `ChoreDao`, `DocumentDao`, `UserDao`, `OtpDao` |
+| Model | `com.lifeadmin.model` | `Chore`, `Document`, `User`, `Role`, `OtpCode`, `ChoreStatus`, `Recurrence`, `DocumentType` |
 | Utilities | `com.lifeadmin.util` | `Config`, `PasswordHasher` |
 
 Entry point: `com.lifeadmin.Launcher`.
