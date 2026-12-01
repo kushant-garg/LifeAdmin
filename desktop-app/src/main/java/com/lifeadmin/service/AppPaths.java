@@ -31,9 +31,15 @@ public record AppPaths(Path home) {
         return home.resolve("tessdata");
     }
 
+    /** Private identity uploads (photos, ID cards), one sub-folder per student. */
+    public Path uploads() {
+        return home.resolve("uploads");
+    }
+
     public void createFolders() {
         try {
             Files.createDirectories(documents());
+            Files.createDirectories(uploads());
             Files.createDirectories(tessdata());
         } catch (IOException e) {
             throw new UncheckedIOException("Could not create " + home, e);

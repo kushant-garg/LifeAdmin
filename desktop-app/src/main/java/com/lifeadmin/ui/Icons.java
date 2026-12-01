@@ -46,7 +46,11 @@ public final class Icons {
     public static final String SHIELD = "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4";
     public static final String FLASK = "M9 3h6 M10 3v6L5 18a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3 M7.5 14h9";
     public static final String MAIL = "M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z M3 7l9 6 9-6";
-    public static final String HISTORY = "M3 12a9 9 0 1 0 3-6.7 M3 4v5h5 M12 8v4l3 2";
+    public static final String USER = "M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8z M5 20c0-3.5 3-6 7-6s7 2.5 7 6";
+    public static final String ID_CARD = "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z "
+            + "M8 9.5a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 1 0 0-3.6z M5.5 16c.4-1.5 1.3-2.2 2.5-2.2s2.1.7 2.5 2.2 M13 10h5 M13 14h4";
+    public static final String LOCK = "M6 11h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z M8 11V8a4 4 0 0 1 8 0v3";
+    public static final String HISTORY ="M3 12a9 9 0 1 0 3-6.7 M3 4v5h5 M12 8v4l3 2";
     public static final String INBOX ="M4 13l3-8h10l3 8 M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5 M4 13h4.5l1 2h5l1-2H20";
 
     private Icons() {

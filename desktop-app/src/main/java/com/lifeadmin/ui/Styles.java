@@ -447,8 +447,18 @@ public final class Styles {
             .note.error .icon { -fx-stroke: -red; }
             .note.success { -fx-background-color: -green-soft; -fx-text-fill: -green; }
             .note.success .icon { -fx-stroke: -green; }
-            .note.dev { -fx-background-color: -orange-soft; -fx-text-fill: -orange; }
-            .note.dev .icon { -fx-stroke: -orange; }
+            .note.dev, .note.warn { -fx-background-color: -orange-soft; -fx-text-fill: -orange; }
+            .note.dev .icon, .note.warn .icon { -fx-stroke: -orange; }
+            .note.info { -fx-background-color: -fill; -fx-text-fill: -text-2; }
+            .note.info .icon { -fx-stroke: -text-2; }
+
+            /* profile page */
+            .profile-card { -fx-padding: 18; -fx-spacing: 4; }
+            .photo-circle { -fx-background-color: -accent-soft; -fx-background-radius: 999; -fx-cursor: hand; }
+            .photo-circle .icon { -fx-stroke: -accent-text; -fx-stroke-width: 1.6; }
+            .id-thumb { -fx-background-color: -fill; -fx-background-radius: 6; -fx-border-color: -border; -fx-border-radius: 6; -fx-cursor: hand; }
+            .read-only { -fx-background-color: -fill; -fx-border-color: transparent; -fx-text-fill: -text-2; -fx-opacity: 1; }
+            .nav-lock .icon { -fx-stroke: -text-3; }
             .code-box {
                 -fx-font-size: 20px; -fx-alignment: center; -fx-padding: 6 0 6 0;
                 -fx-pref-width: 46; -fx-min-width: 46; -fx-max-width: 46;

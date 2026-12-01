@@ -29,7 +29,27 @@ public final class Background {
         return t;
     });
 
+    /** For slow work that does not touch the database (OCR, loading images), so it never blocks the worker. */
+    private static final ExecutorService SLOW = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "lifeadmin-slow");
+        t.setDaemon(true);
+        return t;
+    });
+
     private Background() {
+    }
+
+    /** Like {@link #run}, but on the slow thread. Use only for work that does NOT touch the database. */
+    public static <T> void runSlow(Callable<T> work, Consumer<T> onDone, Consumer<Throwable> onError) {
+        SLOW.submit(() -> {
+            try {
+                T result = work.call();
+                Platform.runLater(() -> onDone.accept(result));
+            } catch (Throwable t) {
+                Throwable cause = unwrap(t);
+                Platform.runLater(() -> onError.accept(cause));
+            }
+        });
     }
 
     /**

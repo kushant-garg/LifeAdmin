@@ -4,6 +4,8 @@ import com.lifeadmin.dao.ChoreDao;
 import com.lifeadmin.dao.Database;
 import com.lifeadmin.dao.DocumentDao;
 import com.lifeadmin.dao.OtpDao;
+import com.lifeadmin.dao.ProfileDao;
+import com.lifeadmin.service.ProfileService;
 import com.lifeadmin.dao.UserDao;
 import com.lifeadmin.mail.MailSender;
 import com.lifeadmin.mail.MailSenders;
@@ -50,9 +52,12 @@ public class LifeAdminApp extends Application {
                     clock, Background.MAIL);
             Session session = new Session();
             ChoreService chores = new ChoreService(choreDao, session, clock);
+            TesseractOcrEngine ocr = new TesseractOcrEngine(paths.tessdata());
             DocumentService documents = new DocumentService(new DocumentDao(database), chores, session,
-                    new TesseractOcrEngine(paths.tessdata()), paths.documents());
-            AppContext ctx = new AppContext(config, session, users, otp, mail, chores, documents, getHostServices());
+                    ocr, paths.documents());
+            ProfileService profiles = new ProfileService(new ProfileDao(database), session, ocr, paths.uploads(), clock);
+            AppContext ctx = new AppContext(config, session, users, otp, mail, chores, documents, profiles,
+                    getHostServices());
 
             // Create the authority accounts from config.properties (hashing is slow, so in the background).
             // Log-ins also run on the same worker, so they always happen after this.

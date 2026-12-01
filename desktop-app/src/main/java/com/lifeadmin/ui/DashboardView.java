@@ -100,19 +100,28 @@ public class DashboardView extends StackPane {
 
     /** Everything the screen shows, loaded together on the background worker. */
     private record Snapshot(List<Chore> shown, List<Chore> all, Map<Long, Integer> docCounts,
-                            List<String> categories) {
+                            List<String> categories, boolean hasIdCard) {
     }
 
+    private final AppContext ctx;
+    private final BorderPane layout = new BorderPane();
+    private VBox choresArea;
+    private ToggleButton profileNav;
+    private final StackPane qrLock = new StackPane();
+    private boolean hasIdCard;
+    private ChoreFilter lastFilter = ChoreFilter.ACTIVE;
+
     public DashboardView(AppContext ctx, User user, Runnable onLogout) {
+        this.ctx = ctx;
         this.chores = ctx.chores();
         this.documents = ctx.documents();
         this.hostServices = ctx.host();
         this.user = user;
         this.onLogout = onLogout;
 
-        BorderPane layout = new BorderPane();
         layout.setLeft(sidebar());
-        layout.setCenter(content());
+        choresArea = content();
+        layout.setCenter(choresArea);
         getChildren().addAll(layout, buildDropOverlay());
         installDropAnywhere();
 
@@ -140,14 +149,23 @@ public class DashboardView extends StackPane {
                 navItem(ChoreFilter.UPCOMING, Icons.CALENDAR),
                 navItem(ChoreFilter.OVERDUE, Icons.ALERT),
                 navItem(ChoreFilter.COMPLETED, Icons.CHECK_CIRCLE),
-                navItem(ChoreFilter.ALL, Icons.ALL));
+                navItem(ChoreFilter.ALL, Icons.ALL),
+                SidebarParts.divider(),
+                profileNav = navToggle("My profile", Icons.USER, null),
+                qrNavItem());
+        profileNav.setUserData("PROFILE");
+        profileNav.setId("nav-profile");
 
-        // Never allow "nothing selected".
+        // Never allow "nothing selected". A chore list shows the chores; "My profile" shows the profile page.
         nav.selectedToggleProperty().addListener((obs, old, now) -> {
             if (now == null && old != null) {
                 old.setSelected(true);
-            } else if (now != null) {
+            } else if (now != null && now.getUserData() instanceof ChoreFilter f) {
+                lastFilter = f;
+                layout.setCenter(choresArea);
                 refresh();
+            } else if (now == profileNav) {
+                showProfile();
             }
         });
 
@@ -163,28 +181,76 @@ public class DashboardView extends StackPane {
     }
 
     private ToggleButton navItem(ChoreFilter filter, String iconPath) {
-        Region indicator = new Region();
-        indicator.getStyleClass().add("nav-indicator");
-        Label label = new Label(filter == ChoreFilter.ALL ? "All chores" : filter.label());
-        label.getStyleClass().add("nav-label");
         Label count = new Label();
         count.getStyleClass().add("nav-count");
         navCounts.put(filter, count);
-        Region grow = new Region();
-        HBox.setHgrow(grow, Priority.ALWAYS);
-        HBox graphic = new HBox(10, indicator, Icons.of(iconPath, 17), label, grow, count);
-        graphic.setAlignment(Pos.CENTER_LEFT);
+        ToggleButton b = navToggle(filter == ChoreFilter.ALL ? "All chores" : filter.label(), iconPath, count);
+        b.setUserData(filter);
+        navButtons.put(filter, b);
+        return b;
+    }
 
+    /** A sidebar entry: accent bar, icon, label and an optional thing on the right (count or lock). */
+    private ToggleButton navToggle(String text, String iconPath, Node right) {
         ToggleButton b = new ToggleButton();
-        b.setGraphic(graphic);
+        b.setGraphic(navGraphic(text, iconPath, right, b));
         b.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
         b.getStyleClass().setAll("nav-item");
         b.setToggleGroup(nav);
-        b.setUserData(filter);
         b.setMaxWidth(Double.MAX_VALUE);
-        graphic.prefWidthProperty().bind(b.widthProperty().subtract(12));
-        navButtons.put(filter, b);
         return b;
+    }
+
+    private static HBox navGraphic(String text, String iconPath, Node right, javafx.scene.control.ButtonBase owner) {
+        Region indicator = new Region();
+        indicator.getStyleClass().add("nav-indicator");
+        Label label = new Label(text);
+        label.getStyleClass().add("nav-label");
+        Region grow = new Region();
+        HBox.setHgrow(grow, Priority.ALWAYS);
+        HBox graphic = new HBox(10, indicator, Icons.of(iconPath, 17), label, grow);
+        if (right != null) {
+            graphic.getChildren().add(right);
+        }
+        graphic.setAlignment(Pos.CENTER_LEFT);
+        graphic.prefWidthProperty().bind(owner.widthProperty().subtract(12));
+        return graphic;
+    }
+
+    /** "My campus QR": opens the QR, or the profile page while it is still locked. */
+    private Button qrNavItem() {
+        qrLock.getChildren().setAll(Icons.of(Icons.LOCK, 13));
+        qrLock.getStyleClass().add("nav-lock");
+        Button b = new Button();
+        b.setGraphic(navGraphic("My campus QR", Icons.QR, qrLock, b));
+        b.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+        b.getStyleClass().setAll("nav-item");
+        b.setMaxWidth(Double.MAX_VALUE);
+        b.setId("nav-qr");
+        b.setOnAction(e -> openQr());
+        return b;
+    }
+
+    private void showProfile() {
+        layout.setCenter(new ProfileView(ctx, user, p -> setHasIdCard(p.hasIdCard()), this::openQr));
+    }
+
+    private void setHasIdCard(boolean has) {
+        hasIdCard = has;
+        qrLock.setVisible(!has);
+        Tooltip.install(qrLock, new Tooltip("Upload your ID card on My profile to unlock"));
+    }
+
+    /** Opens the QR (Phase 5). Until the ID card is uploaded, explains why it is locked. */
+    private void openQr() {
+        Background.run(() -> ctx.profiles().requireReadyForQr(), p -> Alerts.info(window(), "Your QR is ready",
+                "Your ID card is uploaded, so your QR is unlocked. Showing the QR code itself is added in Phase 5."),
+                e -> {
+                    if (!profileNav.isSelected()) {
+                        profileNav.setSelected(true);
+                    }
+                    Alerts.info(window(), "Upload your ID card first", e.getMessage());
+                });
     }
 
     // ================================================================== main area
@@ -634,7 +700,8 @@ public class DashboardView extends StackPane {
         String query = search.getText();
         long seq = ++refreshSeq;
         Background.run(() -> new Snapshot(chores.list(filter, query), chores.list(ChoreFilter.ALL, null),
-                documents.documentCounts(), chores.categories()), snap -> {
+                documents.documentCounts(), chores.categories(),
+                ctx.profiles().myProfile().hasIdCard()), snap -> {
             if (seq == refreshSeq) { // ignore results overtaken by a newer refresh
                 apply(snap, filter);
             }
@@ -646,6 +713,7 @@ public class DashboardView extends StackPane {
         LocalDate today = chores.today();
         docCounts = snap.docCounts();
         categories = snap.categories();
+        setHasIdCard(snap.hasIdCard());
         table.getItems().setAll(snap.shown());
         table.refresh();
 
@@ -681,8 +749,9 @@ public class DashboardView extends StackPane {
         }
     }
 
+    /** The chore list being shown (the last one picked, while the profile page is open). */
     private ChoreFilter currentFilter() {
-        return nav.getSelectedToggle() == null ? ChoreFilter.ACTIVE : (ChoreFilter) nav.getSelectedToggle().getUserData();
+        return lastFilter;
     }
 
     private void selectFilter(ChoreFilter filter) {

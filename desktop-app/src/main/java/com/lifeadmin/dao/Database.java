@@ -63,6 +63,22 @@ public class Database implements AutoCloseable {
             last_sent_at TEXT    NOT NULL
         )
         """,
+        """
+        CREATE TABLE IF NOT EXISTS student_profiles (
+            user_id              INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+            full_name            TEXT,
+            hostel               TEXT,
+            mess_valid_from      TEXT,
+            mess_valid_to        TEXT,
+            photo_path           TEXT,
+            id_card_path         TEXT,
+            id_card_name         TEXT,
+            id_card_size         INTEGER,
+            id_card_uploaded_at  TEXT,
+            id_card_roll_check   TEXT,
+            updated_at           TEXT NOT NULL
+        )
+        """,
         "CREATE INDEX IF NOT EXISTS idx_chores_due ON chores(due_date)",
         "CREATE INDEX IF NOT EXISTS idx_documents_chore ON documents(chore_id)"
     };
