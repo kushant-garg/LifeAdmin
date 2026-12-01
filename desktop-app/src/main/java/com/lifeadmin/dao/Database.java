@@ -79,6 +79,16 @@ public class Database implements AutoCloseable {
             updated_at           TEXT NOT NULL
         )
         """,
+        """
+        CREATE TABLE IF NOT EXISTS qr_tokens (
+            token_hash TEXT    PRIMARY KEY,
+            user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            created_at TEXT    NOT NULL,
+            expires_at TEXT    NOT NULL,
+            revoked    INTEGER NOT NULL DEFAULT 0
+        )
+        """,
+        "CREATE INDEX IF NOT EXISTS idx_qr_user ON qr_tokens(user_id)",
         "CREATE INDEX IF NOT EXISTS idx_chores_due ON chores(due_date)",
         "CREATE INDEX IF NOT EXISTS idx_documents_chore ON documents(chore_id)"
     };

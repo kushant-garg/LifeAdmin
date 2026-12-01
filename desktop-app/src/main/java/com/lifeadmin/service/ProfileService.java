@@ -147,9 +147,17 @@ public class ProfileService {
         return p;
     }
 
-    /** Deletes the ID card. The QR is locked again until a new card is uploaded. */
+    /** Called when the ID card is removed, so any QR already shown stops working. */
+    private java.util.function.LongConsumer onIdCardRemoved = id -> { };
+
+    public void setOnIdCardRemoved(java.util.function.LongConsumer hook) {
+        this.onIdCardRemoved = hook;
+    }
+
+    /** Deletes the ID card. The QR is locked again, and any QR already issued stops working. */
     public StudentProfile removeIdCard() {
         StudentProfile p = myProfile();
+        onIdCardRemoved.accept(p.getUserId());
         Path old = p.getIdCardPath();
         p.setIdCardPath(null);
         p.setIdCardName(null);

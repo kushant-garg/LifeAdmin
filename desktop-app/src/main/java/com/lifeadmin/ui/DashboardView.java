@@ -243,8 +243,8 @@ public class DashboardView extends StackPane {
 
     /** Opens the QR (Phase 5). Until the ID card is uploaded, explains why it is locked. */
     private void openQr() {
-        Background.run(() -> ctx.profiles().requireReadyForQr(), p -> Alerts.info(window(), "Your QR is ready",
-                "Your ID card is uploaded, so your QR is unlocked. Showing the QR code itself is added in Phase 5."),
+        Background.run(() -> ctx.profiles().requireReadyForQr(),
+                p -> new QrDialog(window(), ctx.qr(), user, p.getFullName()).showAndWait(),
                 e -> {
                     if (!profileNav.isSelected()) {
                         profileNav.setSelected(true);

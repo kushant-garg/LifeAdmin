@@ -55,6 +55,15 @@ Students verify their college email with a 6-digit code before choosing a passwo
 - Chores made before accounts existed go to the first student who signs up on the PC.
 - Database and email work runs on a background thread (`util/Background`), so the window never freezes.
 
+## Campus identity
+
+- **My profile** (students): name, hostel, mess card dates (Active/Expired), photo, and the college ID card
+  (PNG/JPG/PDF, max 5 MB; the real file contents are checked; stored privately under a random name).
+  OCR reads the roll number off the card and flags a mismatch.
+- **My campus QR**: locked until the ID card is uploaded. The QR holds only a random 256-bit token (no personal
+  data), works for 2 minutes (`qr.token.seconds`), refreshes itself, and making a new one cancels the old one.
+  Only the token's SHA-256 hash is stored.
+
 ## Layers (proposal section 7)
 
 | Layer | Package | Classes |

@@ -410,6 +410,8 @@ public final class Styles {
                 -fx-min-width: 20; -fx-min-height: 20; -fx-max-width: 20; -fx-max-height: 20;
             }
             .progress-indicator > .determinate-indicator > .indicator, .progress-indicator > .spinner { -fx-background-color: -accent; }
+            .progress-bar > .track { -fx-background-color: -fill; -fx-background-insets: 0; -fx-background-radius: 4; }
+            .progress-bar > .bar { -fx-background-color: -accent; -fx-background-insets: 0; -fx-background-radius: 4; -fx-padding: 3; }
 
             /* ================= dark mode switch (Windows toggle) ================= */
             .switch-track {

@@ -5,6 +5,8 @@ import com.lifeadmin.dao.Database;
 import com.lifeadmin.dao.DocumentDao;
 import com.lifeadmin.dao.OtpDao;
 import com.lifeadmin.dao.ProfileDao;
+import com.lifeadmin.dao.QrDao;
+import com.lifeadmin.service.QrService;
 import com.lifeadmin.service.ProfileService;
 import com.lifeadmin.dao.UserDao;
 import com.lifeadmin.mail.MailSender;
@@ -56,7 +58,10 @@ public class LifeAdminApp extends Application {
             DocumentService documents = new DocumentService(new DocumentDao(database), chores, session,
                     ocr, paths.documents());
             ProfileService profiles = new ProfileService(new ProfileDao(database), session, ocr, paths.uploads(), clock);
-            AppContext ctx = new AppContext(config, session, users, otp, mail, chores, documents, profiles,
+            QrDao qrDao = new QrDao(database);
+            profiles.setOnIdCardRemoved(qrDao::revokeAll);
+            QrService qr = new QrService(qrDao, profiles, session, clock, QrService.lifetimeFrom(config));
+            AppContext ctx = new AppContext(config, session, users, otp, mail, chores, documents, profiles, qr,
                     getHostServices());
 
             // Create the authority accounts from config.properties (hashing is slow, so in the background).
