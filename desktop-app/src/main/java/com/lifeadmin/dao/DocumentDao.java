@@ -1,4 +1,4 @@
-package com.lifeadmin.db;
+package com.lifeadmin.dao;
 
 import com.lifeadmin.model.Document;
 import com.lifeadmin.model.DocumentType;
@@ -50,20 +50,31 @@ public class DocumentDao {
         }
     }
 
-    public void delete(long id) {
-        try (PreparedStatement ps = conn.prepareStatement("DELETE FROM documents WHERE id = ?")) {
+    /**
+     * Deletes a document only if it belongs to one of {@code userId}'s chores.
+     *
+     * @return false if the document does not exist or belongs to someone else
+     */
+    public boolean delete(long id, long userId) {
+        String sql = "DELETE FROM documents WHERE id = ? "
+                + "AND chore_id IN (SELECT id FROM chores WHERE user_id = ?)";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, id);
-            ps.executeUpdate();
+            ps.setLong(2, userId);
+            return ps.executeUpdate() == 1;
         } catch (SQLException e) {
             throw new DataAccessException("Could not delete document", e);
         }
     }
 
-    public List<Document> findByChore(long choreId) {
+    /** Documents of one chore, but only if that chore belongs to {@code userId}. */
+    public List<Document> findByChore(long choreId, long userId) {
         List<Document> result = new ArrayList<>();
-        try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT * FROM documents WHERE chore_id = ? ORDER BY uploaded_at")) {
+        String sql = "SELECT d.* FROM documents d JOIN chores c ON c.id = d.chore_id "
+                + "WHERE d.chore_id = ? AND c.user_id = ? ORDER BY d.uploaded_at";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, choreId);
+            ps.setLong(2, userId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     result.add(map(rs));
@@ -75,14 +86,17 @@ public class DocumentDao {
         return result;
     }
 
-    /** Number of documents per chore id, for the dashboard's paperclip column. */
-    public Map<Long, Integer> countsByChore() {
+    /** Number of documents per chore id for one user's chores, for the paperclip count. */
+    public Map<Long, Integer> countsByChore(long userId) {
         Map<Long, Integer> counts = new HashMap<>();
-        try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT chore_id, COUNT(*) FROM documents GROUP BY chore_id");
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                counts.put(rs.getLong(1), rs.getInt(2));
+        String sql = "SELECT d.chore_id, COUNT(*) FROM documents d JOIN chores c ON c.id = d.chore_id "
+                + "WHERE c.user_id = ? GROUP BY d.chore_id";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    counts.put(rs.getLong(1), rs.getInt(2));
+                }
             }
         } catch (SQLException e) {
             throw new DataAccessException("Could not count documents", e);

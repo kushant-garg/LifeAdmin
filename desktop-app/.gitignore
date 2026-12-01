@@ -2,3 +2,6 @@ target/
 *.class
 .idea/
 .vscode/
+
+# Private settings (SMTP app password, seeded accounts). Never commit this file.
+config.properties

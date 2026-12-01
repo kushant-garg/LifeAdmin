@@ -1,9 +1,10 @@
 package com.lifeadmin.service;
 
-import com.lifeadmin.db.ChoreDao;
+import com.lifeadmin.dao.ChoreDao;
 import com.lifeadmin.model.Chore;
 import com.lifeadmin.model.ChoreStatus;
 import com.lifeadmin.model.Recurrence;
+import com.lifeadmin.model.Role;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -14,16 +15,21 @@ import java.util.Optional;
 /**
  * Rules for creating, editing and completing chores. The UI talks to this
  * class rather than to the DAO so validation is applied in one place.
+ *
+ * <p>Every method checks that a STUDENT is logged in and only works on that
+ * student's own chores. Authorities cannot see chores at all.
  */
 public class ChoreService {
 
     public static final int MAX_TITLE_LENGTH = 100;
 
     private final ChoreDao dao;
+    private final Session session;
     private final Clock clock;
 
-    public ChoreService(ChoreDao dao, Clock clock) {
+    public ChoreService(ChoreDao dao, Session session, Clock clock) {
         this.dao = dao;
+        this.session = session;
         this.clock = clock;
     }
 
@@ -31,26 +37,43 @@ public class ChoreService {
         return LocalDate.now(clock);
     }
 
+    /** The logged-in student's id; throws if no student is logged in. */
+    private long me() {
+        return session.require(Role.STUDENT).getId();
+    }
+
     public Chore add(Chore chore) {
+        long owner = me();
         validate(chore);
         chore.setTitle(chore.getTitle().trim());
         chore.setCreatedAt(LocalDateTime.now(clock));
         syncCompletedAt(chore);
-        return dao.insert(chore);
+        return dao.insert(chore, owner);
     }
 
     public void update(Chore chore) {
+        long owner = me();
         if (chore.getId() <= 0) {
             throw new IllegalArgumentException("Chore has not been saved yet");
         }
         validate(chore);
         chore.setTitle(chore.getTitle().trim());
         syncCompletedAt(chore);
-        dao.update(chore);
+        if (!dao.update(chore, owner)) {
+            throw new AccessDeniedException("This chore doesn't exist or isn't yours.");
+        }
     }
 
     public void delete(Chore chore) {
-        dao.delete(chore.getId());
+        if (!dao.delete(chore.getId(), me())) {
+            throw new AccessDeniedException("This chore doesn't exist or isn't yours.");
+        }
+    }
+
+    /** Loads one of the logged-in student's chores, or throws if it isn't theirs. */
+    public Chore requireOwned(long choreId) {
+        return dao.findById(choreId, me())
+                .orElseThrow(() -> new AccessDeniedException("This chore doesn't exist or isn't yours."));
     }
 
     /**
@@ -74,21 +97,23 @@ public class ChoreService {
     }
 
     public List<Chore> list(ChoreFilter filter, String searchText) {
+        long owner = me();
         LocalDate today = today();
-        List<Chore> source = (searchText == null || searchText.isBlank()) ? dao.findAll() : dao.search(searchText);
+        List<Chore> source = (searchText == null || searchText.isBlank())
+                ? dao.findAll(owner) : dao.search(owner, searchText);
         return source.stream().filter(c -> filter.matches(c, today)).toList();
     }
 
     /** Unfinished chores that are overdue or due within {@code days} days: used for reminders. */
     public List<Chore> needingAttention(int days) {
         LocalDate today = today();
-        return dao.findAll().stream()
+        return dao.findAll(me()).stream()
                 .filter(c -> !c.isCompleted() && c.daysUntilDue(today) <= days)
                 .toList();
     }
 
     public List<String> categories() {
-        return dao.categories();
+        return dao.categories(me());
     }
 
     private void validate(Chore c) {

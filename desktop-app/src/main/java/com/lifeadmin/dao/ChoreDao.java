@@ -1,4 +1,4 @@
-package com.lifeadmin.db;
+package com.lifeadmin.dao;
 
 import com.lifeadmin.model.Chore;
 import com.lifeadmin.model.ChoreStatus;
@@ -15,11 +15,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/** JDBC access to the {@code chores} table. */
+/**
+ * JDBC access to the {@code chores} table. Every method takes the owner's
+ * user id and only ever touches that user's rows, so one student can never
+ * read or change another student's chores.
+ */
 public class ChoreDao {
 
     private static final String COLUMNS =
-            "id, title, description, category, due_date, status, recurrence, created_at, completed_at";
+            "id, user_id, title, description, category, due_date, status, recurrence, created_at, completed_at";
 
     private final Connection conn;
 
@@ -27,80 +31,84 @@ public class ChoreDao {
         this.conn = db.connection();
     }
 
-    public Chore insert(Chore chore) {
+    public Chore insert(Chore chore, long userId) {
         String sql = """
-                INSERT INTO chores (title, description, category, due_date, status, recurrence, created_at, completed_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO chores (title, description, category, due_date, status, recurrence, created_at,
+                                    completed_at, user_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
         try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             bind(ps, chore);
+            ps.setLong(9, userId);
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 if (keys.next()) {
                     chore.setId(keys.getLong(1));
                 }
             }
+            chore.setOwnerId(userId);
             return chore;
         } catch (SQLException e) {
             throw new DataAccessException("Could not save chore", e);
         }
     }
 
-    public void update(Chore chore) {
+    /** @return false if the chore does not exist or belongs to someone else */
+    public boolean update(Chore chore, long userId) {
         String sql = """
                 UPDATE chores SET title = ?, description = ?, category = ?, due_date = ?, status = ?,
                                   recurrence = ?, created_at = ?, completed_at = ?
-                WHERE id = ?
+                WHERE id = ? AND user_id = ?
                 """;
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             bind(ps, chore);
             ps.setLong(9, chore.getId());
-            ps.executeUpdate();
+            ps.setLong(10, userId);
+            return ps.executeUpdate() == 1;
         } catch (SQLException e) {
             throw new DataAccessException("Could not update chore", e);
         }
     }
 
-    public void delete(long id) {
-        try (PreparedStatement ps = conn.prepareStatement("DELETE FROM chores WHERE id = ?")) {
+    /** @return false if the chore does not exist or belongs to someone else */
+    public boolean delete(long id, long userId) {
+        try (PreparedStatement ps = conn.prepareStatement("DELETE FROM chores WHERE id = ? AND user_id = ?")) {
             ps.setLong(1, id);
-            ps.executeUpdate();
+            ps.setLong(2, userId);
+            return ps.executeUpdate() == 1;
         } catch (SQLException e) {
             throw new DataAccessException("Could not delete chore", e);
         }
     }
 
-    public Optional<Chore> findById(long id) {
-        try (PreparedStatement ps = conn.prepareStatement("SELECT " + COLUMNS + " FROM chores WHERE id = ?")) {
-            ps.setLong(1, id);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? Optional.of(map(rs)) : Optional.empty();
-            }
-        } catch (SQLException e) {
-            throw new DataAccessException("Could not load chore", e);
-        }
+    public Optional<Chore> findById(long id, long userId) {
+        List<Chore> found = query("SELECT " + COLUMNS + " FROM chores WHERE id = ? AND user_id = ?", id, userId);
+        return found.isEmpty() ? Optional.empty() : Optional.of(found.get(0));
     }
 
-    /** All chores, soonest due first. */
-    public List<Chore> findAll() {
-        return query("SELECT " + COLUMNS + " FROM chores ORDER BY due_date, id");
+    /** All of a user's chores, soonest due first. */
+    public List<Chore> findAll(long userId) {
+        return query("SELECT " + COLUMNS + " FROM chores WHERE user_id = ? ORDER BY due_date, id", userId);
     }
 
-    /** Chores whose title, description or category contains {@code keyword} (case-insensitive). */
-    public List<Chore> search(String keyword) {
-        String sql = "SELECT " + COLUMNS + " FROM chores "
-                + "WHERE title LIKE ? OR description LIKE ? OR category LIKE ? ORDER BY due_date, id";
+    /** A user's chores whose title, description or category contains {@code keyword} (case-insensitive). */
+    public List<Chore> search(long userId, String keyword) {
+        String sql = "SELECT " + COLUMNS + " FROM chores WHERE user_id = ? "
+                + "AND (title LIKE ? OR description LIKE ? OR category LIKE ?) ORDER BY due_date, id";
         String like = "%" + keyword.trim() + "%";
-        return query(sql, like, like, like);
+        return query(sql, userId, like, like, like);
     }
 
-    /** Distinct categories in use, for the category picker. */
-    public List<String> categories() {
+    /** Distinct categories a user has used, for the category picker. */
+    public List<String> categories(long userId) {
         List<String> result = new ArrayList<>();
-        try (PreparedStatement ps = conn.prepareStatement("SELECT DISTINCT category FROM chores ORDER BY category");
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                result.add(rs.getString(1));
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT DISTINCT category FROM chores WHERE user_id = ? ORDER BY category")) {
+            ps.setLong(1, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    result.add(rs.getString(1));
+                }
             }
         } catch (SQLException e) {
             throw new DataAccessException("Could not load categories", e);
@@ -108,11 +116,32 @@ public class ChoreDao {
         return result;
     }
 
-    private List<Chore> query(String sql, String... params) {
+    /** Gives chores left over from before accounts existed (no owner) to {@code userId}. */
+    public int claimUnowned(long userId) {
+        try (PreparedStatement ps = conn.prepareStatement("UPDATE chores SET user_id = ? WHERE user_id IS NULL")) {
+            ps.setLong(1, userId);
+            return ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not assign old chores", e);
+        }
+    }
+
+    /** Moves all chores from one user to another (used when a placeholder account is replaced). */
+    public int transferAll(long fromUserId, long toUserId) {
+        try (PreparedStatement ps = conn.prepareStatement("UPDATE chores SET user_id = ? WHERE user_id = ?")) {
+            ps.setLong(1, toUserId);
+            ps.setLong(2, fromUserId);
+            return ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not move chores", e);
+        }
+    }
+
+    private List<Chore> query(String sql, Object... params) {
         List<Chore> result = new ArrayList<>();
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             for (int i = 0; i < params.length; i++) {
-                ps.setString(i + 1, params[i]);
+                ps.setObject(i + 1, params[i]);
             }
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -139,6 +168,7 @@ public class ChoreDao {
     private static Chore map(ResultSet rs) throws SQLException {
         Chore c = new Chore();
         c.setId(rs.getLong("id"));
+        c.setOwnerId(rs.getLong("user_id"));
         c.setTitle(rs.getString("title"));
         c.setDescription(rs.getString("description"));
         c.setCategory(rs.getString("category"));

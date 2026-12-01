@@ -1,8 +1,8 @@
 package com.lifeadmin;
 
-import com.lifeadmin.db.ChoreDao;
-import com.lifeadmin.db.Database;
-import com.lifeadmin.db.DocumentDao;
+import com.lifeadmin.dao.ChoreDao;
+import com.lifeadmin.dao.Database;
+import com.lifeadmin.dao.DocumentDao;
 import com.lifeadmin.model.Chore;
 import com.lifeadmin.model.Document;
 import com.lifeadmin.model.DocumentType;
@@ -10,6 +10,7 @@ import com.lifeadmin.model.Recurrence;
 import com.lifeadmin.service.ChoreFilter;
 import com.lifeadmin.service.ChoreService;
 import com.lifeadmin.service.DocumentService;
+import com.lifeadmin.service.Session;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,9 +44,11 @@ class DocumentServiceTest {
     void setUp() throws Exception {
         db = Database.inMemory();
         Clock fixed = Clock.fixed(TODAY.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
-        chores = new ChoreService(new ChoreDao(db), fixed);
+        Session session = new Session();
+        session.login(TestUsers.student(db, "asha@thapar.edu", "102203001"));
+        chores = new ChoreService(new ChoreDao(db), session, fixed);
         String fakeOcrText = "CERTIFICATE OF BIRTH\nName: Test Child\nDate of Birth: 14/02/2010\nDate of Issue: 01/03/2010";
-        documents = new DocumentService(new DocumentDao(db), chores, (image, region) -> fakeOcrText,
+        documents = new DocumentService(new DocumentDao(db), chores, session, (image, region) -> fakeOcrText,
                 temp.resolve("store"));
     }
 

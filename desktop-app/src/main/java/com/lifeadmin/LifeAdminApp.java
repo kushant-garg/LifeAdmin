@@ -1,8 +1,12 @@
 package com.lifeadmin;
 
-import com.lifeadmin.db.ChoreDao;
-import com.lifeadmin.db.Database;
-import com.lifeadmin.db.DocumentDao;
+import com.lifeadmin.dao.ChoreDao;
+import com.lifeadmin.dao.Database;
+import com.lifeadmin.dao.DocumentDao;
+import com.lifeadmin.dao.UserDao;
+import com.lifeadmin.service.Session;
+import com.lifeadmin.service.UserService;
+import com.lifeadmin.util.Config;
 import com.lifeadmin.model.Chore;
 import com.lifeadmin.ocr.TesseractOcrEngine;
 import com.lifeadmin.service.AppPaths;
@@ -32,10 +36,21 @@ public class LifeAdminApp extends Application {
     public void start(Stage stage) {
         try {
             AppPaths paths = AppPaths.fromSystem();
-            database = Database.open(paths.database());
+            Config config = Config.load(paths.home());
+            database = Database.open(config.dbUrl(), config.dbUser(), config.dbPassword());
+            Clock clock = Clock.systemDefaultZone();
 
-            ChoreService choreService = new ChoreService(new ChoreDao(database), Clock.systemDefaultZone());
-            DocumentService documentService = new DocumentService(new DocumentDao(database), choreService,
+            ChoreDao choreDao = new ChoreDao(database);
+            UserService userService = new UserService(new UserDao(database), choreDao, config, clock);
+            userService.seedAuthorities();
+
+            Session session = new Session();
+            // TEMPORARY (Phase 1): sign in as a local placeholder student until the
+            // login screen arrives in Phase 3.
+            session.login(userService.localPlaceholderStudent());
+
+            ChoreService choreService = new ChoreService(choreDao, session, clock);
+            DocumentService documentService = new DocumentService(new DocumentDao(database), choreService, session,
                     new TesseractOcrEngine(paths.tessdata()), paths.documents());
 
             DashboardView dashboard = new DashboardView(choreService, documentService, getHostServices());

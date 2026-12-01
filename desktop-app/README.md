@@ -19,15 +19,36 @@ Data is stored in `%USERPROFILE%\.lifeadmin` (database `lifeadmin.db` + `documen
 OCR uses the English data bundled with Tess4J. If the app says `eng.traineddata` is missing,
 download it from https://github.com/tesseract-ocr/tessdata_fast and put it in `%USERPROFILE%\.lifeadmin\tessdata`.
 
+## Setup: config.properties
+
+Private settings live in `config.properties`, which is **git-ignored** so passwords never get committed.
+
+1. Copy `config.example.properties` to `config.properties` (in this folder, or in `%USERPROFILE%\.lifeadmin`).
+2. Set `college.email.domain` (students must sign up with this email domain).
+3. Set the authority accounts (`authority.1.email`, `.password`, `.name`, ...). They are created on first
+   run with the password stored as a PBKDF2 hash. Change the example passwords.
+4. Leave `db.url` empty to use the built-in SQLite file.
+
+Without a `config.properties` the app still runs, with defaults and no authority accounts.
+
+## Accounts and roles
+
+- **STUDENT**: manages their own chores and documents. Every chore and document query is filtered by the
+  logged-in student's id in the DAO layer, and the services check the role, so no student can see another's data.
+- **AUTHORITY** (guards, wardens, staff): seeded from `config.properties`; cannot see chores or documents.
+- Until the login screen (Phase 3), the app signs in as a temporary local student. Chores made before accounts
+  existed are given to the first student account on the PC.
+
 ## Layers (proposal section 7)
 
 | Layer | Package | Classes |
 |---|---|---|
 | Presentation (JavaFX) | `com.lifeadmin.ui` | `DashboardView`, `ChoreDialog`, `ScanDocumentDialog`, `DropZone`, `Styles`, `Icons`, `Alerts` |
-| Business logic | `com.lifeadmin.service` | `ChoreService`, `DocumentService`, `DateExtractor`, `ChoreFilter` |
+| Business logic | `com.lifeadmin.service` | `ChoreService`, `DocumentService`, `UserService`, `Session`, `DateExtractor`, `ChoreFilter` |
 | OCR (Tess4J) | `com.lifeadmin.ocr` | `TesseractOcrEngine`, `DocumentImages` |
-| Data access (JDBC) | `com.lifeadmin.db` | `Database`, `ChoreDao`, `DocumentDao` |
-| Model | `com.lifeadmin.model` | `Chore`, `Document`, `ChoreStatus`, `Recurrence`, `DocumentType` |
+| Data access (JDBC) | `com.lifeadmin.dao` | `Database`, `ChoreDao`, `DocumentDao`, `UserDao` |
+| Model | `com.lifeadmin.model` | `Chore`, `Document`, `User`, `Role`, `ChoreStatus`, `Recurrence`, `DocumentType` |
+| Utilities | `com.lifeadmin.util` | `Config`, `PasswordHasher` |
 
 Entry point: `com.lifeadmin.Launcher`.
 

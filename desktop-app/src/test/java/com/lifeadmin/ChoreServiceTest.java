@@ -1,12 +1,13 @@
 package com.lifeadmin;
 
-import com.lifeadmin.db.ChoreDao;
-import com.lifeadmin.db.Database;
+import com.lifeadmin.dao.ChoreDao;
+import com.lifeadmin.dao.Database;
 import com.lifeadmin.model.Chore;
 import com.lifeadmin.model.ChoreStatus;
 import com.lifeadmin.model.Recurrence;
 import com.lifeadmin.service.ChoreFilter;
 import com.lifeadmin.service.ChoreService;
+import com.lifeadmin.service.Session;
 import com.lifeadmin.service.ValidationException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,7 +36,9 @@ class ChoreServiceTest {
     void setUp() throws Exception {
         db = Database.inMemory();
         Clock fixed = Clock.fixed(TODAY.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
-        service = new ChoreService(new ChoreDao(db), fixed);
+        Session session = new Session();
+        session.login(TestUsers.student(db, "asha@thapar.edu", "102203001"));
+        service = new ChoreService(new ChoreDao(db), session, fixed);
     }
 
     @AfterEach

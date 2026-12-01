@@ -8,6 +8,7 @@ import java.time.temporal.ChronoUnit;
 public class Chore {
 
     private long id;
+    private long ownerId;
     private String title;
     private String description = "";
     private String category = "General";
@@ -49,6 +50,10 @@ public class Chore {
 
     public long getId() { return id; }
     public void setId(long id) { this.id = id; }
+
+    /** The student who owns this chore. */
+    public long getOwnerId() { return ownerId; }
+    public void setOwnerId(long ownerId) { this.ownerId = ownerId; }
 
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }

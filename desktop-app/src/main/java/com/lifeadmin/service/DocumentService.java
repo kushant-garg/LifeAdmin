@@ -1,10 +1,11 @@
 package com.lifeadmin.service;
 
-import com.lifeadmin.db.DocumentDao;
+import com.lifeadmin.dao.DocumentDao;
 import com.lifeadmin.model.Chore;
 import com.lifeadmin.model.Document;
 import com.lifeadmin.model.DocumentType;
 import com.lifeadmin.model.Recurrence;
+import com.lifeadmin.model.Role;
 import com.lifeadmin.ocr.OcrEngine;
 import com.lifeadmin.ocr.OcrException;
 
@@ -21,8 +22,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The document locker: copies uploaded files into LifeAdmin's own folder,
- * records them in the database, and runs OCR to turn a document into a chore.
+ * The document locker: copies uploaded files into LifeAdmin's own folder
+ * (one sub-folder per student), records them in the database, and runs OCR
+ * to turn a document into a chore. Only the owning student can reach them.
  */
 public class DocumentService {
 
@@ -32,18 +34,25 @@ public class DocumentService {
 
     private final DocumentDao dao;
     private final ChoreService chores;
+    private final Session session;
     private final OcrEngine ocr;
     private final Path storageDir;
 
-    public DocumentService(DocumentDao dao, ChoreService chores, OcrEngine ocr, Path storageDir) {
+    public DocumentService(DocumentDao dao, ChoreService chores, Session session, OcrEngine ocr, Path storageDir) {
         this.dao = dao;
         this.chores = chores;
+        this.session = session;
         this.ocr = ocr;
         this.storageDir = storageDir;
     }
 
+    private long me() {
+        return session.require(Role.STUDENT).getId();
+    }
+
     /** Reads {@code region} of the image and lists the dates found, best first. */
     public ScanResult scan(BufferedImage image, Rectangle region, DocumentType type) throws OcrException {
+        me(); // students only
         String text = ocr.read(image, region);
         return new ScanResult(text, DateExtractor.extract(text, type));
     }
@@ -68,20 +77,23 @@ public class DocumentService {
         return chore;
     }
 
-    /** Copies {@code file} into the locker and attaches it to {@code chore}. */
+    /** Copies {@code file} into the logged-in student's locker and attaches it to their chore. */
     public Document attach(Chore chore, Path file, DocumentType type, LocalDate extractedDate, String ocrText) {
+        long owner = me();
+        Chore owned = chores.requireOwned(chore.getId());
         if (!Files.isRegularFile(file)) {
             throw new ValidationException("File not found: " + file);
         }
-        Path stored = storageDir.resolve(UUID.randomUUID() + "_" + file.getFileName());
+        Path folder = storageDir.resolve(String.valueOf(owner));
+        Path stored = folder.resolve(UUID.randomUUID() + "_" + file.getFileName());
         try {
-            Files.createDirectories(storageDir);
+            Files.createDirectories(folder);
             Files.copy(file, stored, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             throw new UncheckedIOException("Could not copy " + file.getFileName(), e);
         }
         Document doc = new Document();
-        doc.setChoreId(chore.getId());
+        doc.setChoreId(owned.getId());
         doc.setOriginalName(file.getFileName().toString());
         doc.setStoredPath(stored);
         doc.setType(type);
@@ -91,15 +103,17 @@ public class DocumentService {
     }
 
     public List<Document> documentsFor(Chore chore) {
-        return dao.findByChore(chore.getId());
+        return dao.findByChore(chore.getId(), me());
     }
 
     public Map<Long, Integer> documentCounts() {
-        return dao.countsByChore();
+        return dao.countsByChore(me());
     }
 
     public void remove(Document doc) {
-        dao.delete(doc.getId());
+        if (!dao.delete(doc.getId(), me())) {
+            throw new AccessDeniedException("This document doesn't exist or isn't yours.");
+        }
         deleteQuietly(doc.getStoredPath());
     }
 
